@@ -1,5 +1,6 @@
 using Godot;
 using OneStyle;
+using System;
 
 public partial class Preview : Node
 {
@@ -8,6 +9,9 @@ public partial class Preview : Node
 
     public override void _Ready()
     {
+        // 游戏内为中文环境；独立预览显式设为 zh_CN，保证文案与游戏内一致
+        TranslationServer.SetLocale("zh_CN");
+        Localize.SetLocale("zh_CN");
         CallDeferred(nameof(OpenWindow));
     }
 
@@ -15,14 +19,19 @@ public partial class Preview : Node
     {
         try
         {
+            string modDir = ProjectSettings.GlobalizePath("../../Mods/OneStyle");
+            // 与 OneStyleMod.OnLoad 相同的只读数据初始化，确保下拉框/精英/词缀等与游戏内一致
+            Elites.LoadInfo(modDir);
+            Tuning.Dir = modDir;
+            Tuning.Load();
+            RareItems.Dir = modDir;
             _window = new ClassWindow(GetTree());
             _window.Show();
             GD.Print("OneStyle window created");
         }
-        catch (System.Exception e)
+        catch (Exception e)
         {
             GD.PrintErr(e);
-            GetTree().Quit(1);
         }
     }
 
@@ -43,7 +52,6 @@ public partial class Preview : Node
         else if (_frames == 15)
         {
             GetViewport().GetTexture().GetImage().SavePng("res://preview-settings.png");
-            // 常驻显示：程序坞入口打开后不自动退出；关闭窗口由用户操作
             _window.Show();
         }
     }
