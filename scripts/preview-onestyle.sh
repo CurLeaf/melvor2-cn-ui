@@ -6,7 +6,7 @@ GODOT="${GODOT:-$HOME/WorkSpace/tools/Godot_v4.8-stable_mono_linux_x86_64/Godot_
 [ -x "$GODOT" ] || { echo "找不到 Godot 4.8 mono: $GODOT (可用 GODOT=... 指定)"; exit 1; }
 export PATH="$HOME/.dotnet:$PATH" DOTNET_ROOT="$HOME/.dotnet" XDG_RUNTIME_DIR=/run/user/1000
 cd "$ROOT"
-for m in OneStyle ActionQueue BulkSell CheatMenu Multitask; do
+for m in OneStyle ActionQueue BulkSell CheatMenu Multitask Facelift; do
   dotnet build Mods/$m/$m.csproj -c Release --nologo
  done
 export DISPLAY="${DISPLAY:-:0}"
