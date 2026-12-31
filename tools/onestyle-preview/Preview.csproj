@@ -11,4 +11,10 @@
     <Reference Include="GamesByMalcs.Melvor2"><HintPath>../../../../WorkSpace/mi2linux/data_GamesByMalcs.Melvor2_linuxbsd_x86_64/GamesByMalcs.Melvor2.dll</HintPath></Reference>
     <Compile Include="../../Mods/CheatMenu/Style.cs" Link="Style.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Reference Include="ActionQueue"><HintPath>../../Mods/ActionQueue/bin/Release/net10.0/ActionQueue.dll</HintPath></Reference>
+    <Reference Include="BulkSell"><HintPath>../../Mods/BulkSell/bin/Release/net10.0/BulkSell.dll</HintPath></Reference>
+    <Reference Include="Multitask"><HintPath>../../Mods/Multitask/bin/Release/net10.0/Multitask.dll</HintPath></Reference>
+    <Reference Include="CombatAdvisor"><HintPath>../../Mods/CombatAdvisor/bin/Release/net10.0/CombatAdvisor.dll</HintPath></Reference>
+  </ItemGroup>
 </Project>
