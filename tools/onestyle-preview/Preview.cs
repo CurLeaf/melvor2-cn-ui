@@ -43,7 +43,8 @@ public partial class Preview : Node
         else if (_frames == 15)
         {
             GetViewport().GetTexture().GetImage().SavePng("res://preview-settings.png");
-            GetTree().Quit();
+            // 常驻显示：程序坞入口打开后不自动退出；关闭窗口由用户操作
+            _window.Show();
         }
     }
 }
