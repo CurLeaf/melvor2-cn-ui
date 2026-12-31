@@ -1,0 +1,14 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="OneStyle"><HintPath>../../Mods/OneStyle/bin/Release/net10.0/OneStyle.dll</HintPath></Reference>
+    <Reference Include="MelvorModLoader"><HintPath>../../Loader/bin/Release/net10.0/linux-x64/MelvorModLoader.dll</HintPath></Reference>
+    <Reference Include="CheatMenu"><HintPath>../../Mods/CheatMenu/bin/Release/net10.0/CheatMenu.dll</HintPath></Reference>
+    <Reference Include="GamesByMalcs.Melvor2"><HintPath>../../../../WorkSpace/mi2linux/data_GamesByMalcs.Melvor2_linuxbsd_x86_64/GamesByMalcs.Melvor2.dll</HintPath></Reference>
+    <Compile Include="../../Mods/CheatMenu/Style.cs" Link="Style.cs" />
+  </ItemGroup>
+</Project>

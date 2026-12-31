@@ -47,16 +47,15 @@
    建议先用测试角色；模组会改动真实存档，`SaveBackup` 模组会在 `~/.local/share/Games By Malcs/Melvor Idle 2/mod_save_backups/` 留备份。
 
 
-## 离线界面预览（不启动游戏）
+## 离线界面预览（不启动游戏本体）
 
 ```bash
-# 浏览器直接打开（可视化，点标签页/卡片切换状态）
-xdg-open docs/preview/onestyle-window.html
-# 无头截图
-node scripts/preview-shot.cjs
+bash scripts/preview-onestyle.sh
 ```
 
-预览页是 OneStyle 窗口的 HTML 复刻，用于快速迭代布局/文案/配色；改完界面代码后可同步更新预览再截图对比。游戏真实的 Godot 窗口需要 `.NET 10` + 游戏运行时，不能脱离游戏单独运行（当前导出模板禁止 `--path/--main-pack`）。
+用 Godot 4.8 mono 独立加载真实的 `OneStyle.ClassWindow` C# 类并截图，
+不启动 Melvor 主流程、不读存档；截图输出到 `docs/preview/preview-{class,elites,settings}.png`。
+改完 `Mods/OneStyle/*.cs` 后重跑这条命令即可看到真实界面。详见 [tools/onestyle-preview/README.md](tools/onestyle-preview/README.md)。
 
 ## 回滚
 
