@@ -23,9 +23,8 @@
   - 便携版：`~/WorkSpace/mi2linux`（已安装模组，热键 F1/F8/F6/F5/F7/F2/F9）
   - Steam 目录：`~/.steam/debian-installation/steamapps/common/Melvor Idle 2`
 
-`Directory.Build.props` 已自动定位游戏数据目录 `../mi2linux/data_GamesByMalcs.Melvor2_linuxbsd_x86_64`，
-请把本仓库放在 `~/WorkSpace/mi2linux` 的同级目录（例如 `~/Project/melvor2-cn-ui` 与 `~/WorkSpace/mi2linux`），
-或通过 `-p:MelvorGameData=...` 指定游戏数据目录。
+`Directory.Build.props` 默认把游戏数据目录指向 `~/WorkSpace/mi2linux/data_GamesByMalcs.Melvor2_linuxbsd_x86_64`（不要求本仓库与 `mi2linux` 同级），
+也可用 `-p:MelvorGameData=/path/to/data_...` 覆盖。构建产物统一输出到 `Mods/<Mod>/bin/Release/net10.0/<Mod>.dll`。
 
 ## 沙盒修改流程
 
