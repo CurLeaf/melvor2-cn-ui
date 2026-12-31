@@ -10,7 +10,7 @@ using MelvorModLoader;
 
 public partial class Preview : Node
 {
-    readonly string[] _names = { "OneStyle", "ActionQueue", "BulkSell", "CheatMenu", "Multitask", "Mods" };
+    readonly string[] _names = { "OneStyle", "ActionQueue", "BulkSell", "CheatMenu", "Multitask", "Mods", "Facelift" };
     readonly List<CanvasLayer> _layers = new();
     int _index;
     int _frames;
@@ -72,6 +72,28 @@ public partial class Preview : Node
             }
             catch (Exception ex) { GD.PrintErr("menu: " + ex); }
 
+            // Facelift 开关窗口（internal，用反射实例化）
+            try
+            {
+                var fac = typeof(OneStyle.ClassWindow).Assembly; // unrelated; use loaded assembly
+                var flAsm = System.Reflection.Assembly.Load("Facelift");
+                var facMod = flAsm.GetType("Facelift.FaceliftMod")!;
+                var flMod = System.Activator.CreateInstance(facMod)!;
+                // 不调用 Set：Save() 依赖 _settingsPath（游戏上下文）；直接显示默认设置窗口
+                _ = facMod.GetProperty("Settings")!.GetValue(flMod);
+                var restylerType = flAsm.GetType("Facelift.Restyler")!;
+                var restyler = System.Activator.CreateInstance(restylerType, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, new object[] { (Action<string>)(_ => { }) }, null)!;
+                facMod.GetField("_look", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(flMod, restyler);
+                var swType = flAsm.GetType("Facelift.SettingsWindow")!;
+                var sw = System.Activator.CreateInstance(swType, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, new object[] { flMod }, null)!;
+                var toggle = swType.GetMethod("Toggle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
+                toggle.Invoke(sw, new object[] { GetTree() });
+                var flLayer = GetTree().Root.GetNodeOrNull<CanvasLayer>("Facelift");
+                if (flLayer != null) _layers.Add(flLayer);
+                GD.Print("facelift window opened");
+            }
+            catch (Exception ex) { GD.PrintErr("facelift: " + ex); }
+
             // 顶部切换栏：点击或按 Tab 切换窗口
             var bar = new CanvasLayer { Layer = 300 };
             GetTree().Root.AddChild(bar);
@@ -121,6 +143,11 @@ public partial class Preview : Node
         }
     }
 
+    void HideModsMenu()
+    {
+        if (_layers.Count > 5 && _layers[5] != null) _layers[5].Visible = false;
+    }
+
     void ShowWindow(int idx)
     {
         _index = Math.Clamp(idx, 0, _layers.Count - 1);
@@ -141,6 +168,8 @@ public partial class Preview : Node
         if (_frames == 45) GetViewport().GetTexture().GetImage().SavePng("res://preview-multitask.png");
         if (_frames == 50) { ShowWindow(5); }
         if (_frames == 55) GetViewport().GetTexture().GetImage().SavePng("res://preview-mods.png");
-        if (_frames == 60) ShowWindow(0);
+        if (_frames == 60) { ShowWindow(6); HideModsMenu(); }
+        if (_frames == 65) GetViewport().GetTexture().GetImage().SavePng("res://preview-facelift.png");
+        if (_frames == 70) ShowWindow(0);
     }
 }

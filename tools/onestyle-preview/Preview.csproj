@@ -16,5 +16,7 @@
     <Reference Include="BulkSell"><HintPath>../../Mods/BulkSell/bin/Release/net10.0/BulkSell.dll</HintPath></Reference>
     <Reference Include="Multitask"><HintPath>../../Mods/Multitask/bin/Release/net10.0/Multitask.dll</HintPath></Reference>
     <Reference Include="CombatAdvisor"><HintPath>../../Mods/CombatAdvisor/bin/Release/net10.0/CombatAdvisor.dll</HintPath></Reference>
+    <Reference Include="Facelift"><HintPath>../../Mods/Facelift/bin/Release/net10.0/Facelift.dll</HintPath></Reference>
+    <Reference Include="Merchant"><HintPath>../../Mods/Merchant/bin/Release/net10.0/Merchant.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

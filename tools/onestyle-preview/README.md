@@ -4,7 +4,7 @@
 
 ## 窗口
 
-顶部切换栏：OneStyle / ActionQueue（运行队列）/ BulkSell / CheatMenu / Multitask / Mods（模组管理主面板）
+顶部切换栏：OneStyle / ActionQueue（运行队列）/ BulkSell / CheatMenu / Multitask / Mods（模组管理主面板）/ Facelift（开关）
 
 ## 一键运行
 
@@ -15,7 +15,7 @@ bash scripts/preview-onestyle.sh
 它做三件事：
 1. 编译仓库里的模组 DLL
 2. 编译预览壳 `tools/onestyle-preview/Preview.csproj`
-3. 用 Godot 4.8 mono 运行 `Preview.tscn`，依次截图 `preview-{class,actionqueue,bulksell,cheatmenu,multitask,mods}.png` 到 `docs/preview/`
+3. 用 Godot 4.8 mono 运行 `Preview.tscn`，依次截图 `preview-{class,elites,settings,actionqueue,bulksell,cheatmenu,multitask,mods,facelift}.png` 到 `docs/preview/`
 
 ## 注意
 - 独立预览不启动游戏逻辑，窗口内数据为空（不会读存档），适合看布局/文案/配色。
