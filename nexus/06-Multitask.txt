@@ -1,0 +1,151 @@
+==========================================================================================
+MULTITASK  -  NEXUS MODS SAYFA BILGILERI
+==========================================================================================
+
+MOD ADI (Name):
+Multitask
+
+KATEGORI ONERISI (Category):
+Miscellaneous
+
+KISA ACIKLAMA (Summary / Brief overview):
+Do more than one thing at a time in Melvor Idle 2. Pick how many extra slots and play as usual: when you start a new action, the ones you were doing keep running. From two actions at once up to all of them, also offline. Nothing else to set up. A cheat.
+
+GEREKSINIM (Requirements):
+Melvor Mod Loader (file requirement, min 0.1.3)
+
+YUKLENECEK DOSYALAR (MelvorModLoader_src klasorunden):
+MAIN FILE:  dist\Multitask-0.7.3.zip   (name: Multitask, version 0.7.3)  -  0.7.2 dosyasini Archived yap
+
+YUKLENECEK GORUNTULER (MelvorModLoader_src klasorunden):
+Dev\shots\coklu-1-pencere.png (main image)
+
+DEGISIKLIK LISTESI (Changelogs sekmesi):
+0.7.3
+- Fixed: something the game keeps locked (a recipe in a tab you have not unlocked, like the Astral jewellery, or a target in a locked area) could be started in a slot, or the recipe selected before it was made instead. Every lock of the skill's own page now counts (found through Action Queue, reported by Lizlet on Nexus, thank you!)
+- Checked on the game's 0.11.8 update (2 December 2026)
+
+0.7.2
+- Fixed: a dungeon went back to its first monster when you started another action while it ran beside it. The game ends the dungeon whenever it stops the fight; Multitask now starts it again at the monster it had reached (reported on Nexus, thank you!)
+
+0.7.1
+- Fixed: an Agility course went back to its first obstacle when you started another action, and Multitask's start took the course's entry fee (Arena Entry Tickets) a second time. The run now goes on from the obstacle it had reached, with its time so far, and the fee is not taken again (a run started with your last tickets goes on too)
+
+0.7.0
+- Fixed: a heist's stage (Thieving), a hunt's tracking (Hunting) and a potion's stirring (Herblore) were lost when you started another action. The game resets them whenever it stops an action; Multitask now puts them back when it starts the action again (reported on Nexus, thank you!)
+- New: lock an action in its slot with the Lock button in the F5 window. Starting something new never pushes it out, so you can switch quickly without stopping it by mistake. One slot always stays free (asked for on Nexus, thank you!)
+- Action Queue 0.11.0 runs its steps only in the slots that are not locked
+- Checked on the game's 0.11.7 update with Melvor Mod Loader 0.3.0
+
+0.6.1
+- Fixed: a crafting action's "stop when" (make N, reach level N...) was lost when Multitask started it again. It now comes back with the progress it had, and once the goal is reached the action stops for good (reported on Nexus, thank you!)
+- Fixed: an action that ran out of materials could drop off the list when another action (Hunting, for example) brought new materials a moment later. It now waits and starts again (reported on Nexus, thank you!)
+
+0.6.0
+- The game's bottom bar follows the page you have open: on the page of a running skill it shows that skill, elsewhere your latest action (asked for on Nexus, thank you!)
+
+0.5.0
+- New: an x next to each action in the F5 window takes it off the list (asked for on Nexus, thank you!)
+- New box: "Keep an action on the list when its materials run out". Untick it and such an action leaves the list by itself, making room for the next one
+
+0.4.0
+- New: choose how many extra slots, from 0 to 15, with + and - (or Off, 2, All). With all 15 on, every action you start keeps running: the game has 16 (asked for on Nexus, thank you!)
+- The list shows two columns when many actions run together
+- Your old setting carries over (one or two slots on)
+
+0.3.0
+- When there is no room, an action whose materials ran out makes room first, so a working action is not dropped for an idle one (suggested by a mod author, thank you!)
+- For mod authors: "MultitaskOrder" (every kept action, latest first) and "MultitaskStandIn" (an action another mod started only as a stand-in goes first)
+- Works with Action Queue 0.8.0 lanes; its window can be opened from the loader's Mods menu and its key changed there (loader 0.2.0)
+
+0.2.2
+- Works with Action Queue 0.6.0: the queue's "when the queue waits or ends" action only takes a free slot, never one of yours
+
+0.2.1
+- Works with Action Queue 0.5.0: the queue runs as many of its steps at once as there are places
+
+0.2.0
+- Simpler: only an on/off switch per slot, nothing to pick. With a slot on, the action you were doing before keeps running when you start a new one
+- Choosing another rock, tree or recipe no longer brings the old one back
+- The game's own Stop button drops an action
+
+0.1.0
+- First version
+
+------------------------------------------------------------------------------------------
+UZUN ACIKLAMA (Description) - asagidaki cizgiden sonrasini oldugu gibi kopyala
+------------------------------------------------------------------------------------------
+[center][size=6][b]MULTITASK[/b][/size]
+[size=4][i]One action at a time? Not any more.[/i][/size]
+Pick how many extra slots and play as usual.
+When you start a new action, the ones you were doing keep running next to it.[/center]
+
+[center][b][url=https://discord.gg/q6aexZZSAf]Join Discord for updates, support and feedback[/url]  |  [url=https://falorfrozen-cmd.github.io/MelvorModLoader/]Wiki and guides[/url]  |  [url=https://github.com/falorfrozen-cmd/MelvorModLoader]Source on GitHub[/url]  |  [url=https://www.patreon.com/cw/ModPact]Support on Patreon[/url][/b][/center]
+
+[size=5][b]Start here[/b][/size]
+This is Multitask [b]0.7.3[/b], tested on game version [b]0.11.8[/b] (the update of 2 December 2026) with Melvor Mod Loader 0.3.0. Open a character, press [b]F5[/b] (or use the [b]Mods[/b] button in the top bar) and set [b]Extra slots[/b] with + and -.
+
+[b]This is a cheat.[/b] The game is balanced around one action at a time; this mod lets two of them run together, or more, up to all of them. Use it if that is the game you want to play.
+
+[size=5][b]How it works[/b][/size]
+There is one number to set and nothing to pick.
+[list]
+[*][b]1 extra slot:[/b] your last two actions run together.
+[*][b]2 extra slots:[/b] your last three actions run together.
+[*][b]All 15:[/b] every action you start keeps running. The game has 16 (15 skills plus combat); Farming and Ranching run on their own anyway.
+[/list]
+Fish, then start cooking: both run. Go mining, then start a fight: both run. Each at its normal speed, each with its normal rewards.
+
+[size=5][b]You stay in charge, the way you already play[/b][/size]
+[list]
+[*][b]Start something new:[/b] it joins. With no room left, an action whose materials ran out makes room first; otherwise the oldest drops out.
+[*][b]Press the x next to it in the F5 window, or its own Stop button:[/b] that action is dropped. The others go on.
+[*][b]Choose another rock, tree or recipe:[/b] that skill simply does the new thing. (A skill can only do one thing at a time.)
+[*][b]Fewer slots:[/b] what no longer fits is stopped, the oldest first. With no extra slot (Off), the mod does nothing at all.
+[*][b]Lock an action[/b] with the Lock button next to it: starting something new never pushes it out of its slot. New actions swap only among the slots that are not locked, so you can switch quickly without stopping it by mistake. One slot always stays free.
+[/list]
+
+[size=5][b]It looks after itself[/b][/size]
+[list]
+[*][b]It waits for materials.[/b] Cooking or smithing pauses when it runs out and goes on when there is more. It works in small piles (about ten at a time) so the game does not report "action stopped" for every single fish. Untick "Keep an action on the list when its materials run out" and it leaves the list instead.
+[*][b]It keeps work done in steps.[/b] A heist's stage, a hunt's tracking, a potion's stirring, an Agility run's obstacle and a dungeon's monster go on from where they were when you start something else (the game itself resets them whenever it stops an action). An Agility course with an entry fee is not paid twice.
+[*][b]It keeps your "stop when".[/b] A crafting action's goal (make N, reach level N...) comes back with its progress when Multitask starts it again; once it is reached, the action stops for good.
+[*][b]It does not walk back into a fight.[/b] A fight is dropped if your character dies.
+[*][b]It works while you are away.[/b] Everything that was running when you closed the game goes on in the game's own offline progress.
+[*][b]It never bypasses requirements.[/b]
+[/list]
+
+[size=5][b]Works with Action Queue[/b][/size]
+With [url=https://www.nexusmods.com/melvoridle2/mods/5]Action Queue[/url] 0.5.0 or newer, the queue runs as many of its own steps at the same time as there are places: one extra slot, two steps; two, three; and so on. Plan "100 cooked herring", press start, and it fishes and cooks at once. One button in the queue window switches that back to one step at a time, beside what you were doing. Locked actions keep their slots: the queue only uses the ones that are not locked.
+
+[size=5][b]Good to know[/b][/size]
+[list]
+[*]An action that runs out of materials while the game is closed stays stopped until you are back.
+[*]Hunting needs a trap and Agility needs a path chosen on the skill's own page first.
+[*]The game's bottom bar follows the page you have open: on the page of a skill that is running, it shows that skill (XP per hour, time to level, what it gathered). On any other page it shows your latest action. The full list is in the F5 window.
+[*]All 16 skills the Action Queue knows are supported, including dungeons.
+[/list]
+
+[size=5][b]Install[/b][/size]
+[list=1]
+[*]Install [b]Melvor Mod Loader[/b] first (see Requirements).
+[*]Open the game folder: Steam > right-click Melvor Idle 2 > Manage > Browse local files.
+[*]Extract [b]Multitask-0.6.1.zip[/b] there. The mod ends up in [b]mods\Multitask[/b].
+[*]Start the game from Steam as usual.
+[/list]
+No installer, no .exe, no script. Nothing is written outside the game folder.
+
+[size=5][b]Uninstall[/b][/size]
+Press Off and delete the folder [b]mods\Multitask[/b]. Your save needs no clean-up: without the mod, extra actions simply stop the next time you start anything.
+
+[size=5][b]Safe to download[/b][/size]
+[list]
+[*]One file: [b]Multitask.dll[/b]. No .exe, no .bat, no installer.
+[*]Open source: read or build the code yourself on [url=https://github.com/falorfrozen-cmd/MelvorModLoader]GitHub[/url].
+[*]None of the game's own files are changed or included.
+[/list]
+
+[size=5][b]Help[/b][/size]
+When something does not work, look at [b]MelvorModLoader.log[/b] in the game folder (it is rewritten on every start) and bring it to [url=https://discord.gg/q6aexZZSAf]Discord[/url]. Bug reports and ideas are welcome there and in the Posts tab.
+
+[center][b][url=https://discord.gg/q6aexZZSAf]Join Discord for updates, support and feedback[/url]  |  [url=https://falorfrozen-cmd.github.io/MelvorModLoader/]Wiki and guides[/url]  |  [url=https://github.com/falorfrozen-cmd/MelvorModLoader]Source on GitHub[/url]  |  [url=https://www.patreon.com/cw/ModPact]Support on Patreon[/url][/b][/center]

@@ -1,0 +1,21 @@
+# build output
+bin/
+obj/
+# release zips / scan report
+dist/
+# test run output
+Dev/shots/
+Dev/test-out.txt
+# personal
+kayit-yedegi/
+MODLAR.txt
+nexus/00-NASIL-YUKLENIR.txt
+
+# local / tool artifacts
+*.user
+.DS_Store
+*.swp
+.vs/
+.vscode/
+.idea/
+*.log

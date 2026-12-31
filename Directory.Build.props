@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <MelvorPlatform Condition="'$(MelvorPlatform)' == '' and $([System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform($([System.Runtime.InteropServices.OSPlatform]::Linux))) == 'true'">linuxbsd</MelvorPlatform>
+    <MelvorPlatform Condition="'$(MelvorPlatform)' == '' and $([System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform($([System.Runtime.InteropServices.OSPlatform]::OSX))) == 'true'">macos</MelvorPlatform>
+    <MelvorPlatform Condition="'$(MelvorPlatform)' == ''">windows</MelvorPlatform>
+    <MelvorRid Condition="'$(MelvorRid)' == '' and '$(MelvorPlatform)' == 'linuxbsd'">linux-x64</MelvorRid>
+    <MelvorRid Condition="'$(MelvorRid)' == '' and '$(MelvorPlatform)' == 'macos' and $([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) == 'Arm64'">osx-arm64</MelvorRid>
+    <MelvorRid Condition="'$(MelvorRid)' == '' and '$(MelvorPlatform)' == 'macos'">osx-x64</MelvorRid>
+    <MelvorRid Condition="'$(MelvorRid)' == ''">win-x64</MelvorRid>
+    <MelvorGameData Condition="'$(MelvorGameData)' == '' and '$(MelvorPlatform)' == 'macos'">$(MSBuildThisFileDirectory)..\..\mi2linux\data_GamesByMalcs.Melvor2_$(MelvorPlatform)_arm64</MelvorGameData>
+    <MelvorGameData Condition="'$(MelvorGameData)' == ''">$(MSBuildThisFileDirectory)..\..\mi2linux\data_GamesByMalcs.Melvor2_$(MelvorPlatform)_x86_64</MelvorGameData>
+    <MelvorLoaderDir Condition="'$(MelvorLoaderDir)' == ''">$(MSBuildThisFileDirectory)Loader\bin\Release\net10.0\$(MelvorRid)</MelvorLoaderDir>
+  </PropertyGroup>
+</Project>
