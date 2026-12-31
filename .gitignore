@@ -19,3 +19,8 @@ nexus/00-NASIL-YUKLENIR.txt
 .vscode/
 .idea/
 *.log
+
+# Godot preview cache
+.godot/
+tools/onestyle-preview/.godot/
+tools/onestyle-preview/preview-*.png
