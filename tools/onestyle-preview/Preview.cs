@@ -30,9 +30,11 @@ public partial class Preview : Node
     int[] _shotOrder = Array.Empty<int>();
     // ActionQueue 预览夹具参数（仅影响预览壳，不写模组目录/真实存档）：
     //   --aq-state=empty|single|list|long|plan|saved|edit（默认 list；edit 未实现，回退到 list）
+    //   --aq-options=open|closed（默认 closed；open 时把 ActionQueue 的队列选项展开）
     //   --lang=zh|en（默认 zh；en 时重新按英语载入 Lang，窗口与示例按钮文案随之切换）
     //   --aq-out=<后缀> / --shots-out=<后缀>（仅 ActionQueue 截图改名为 preview-actionqueue-<后缀>.png）
     string _aqState = "list";
+    bool _aqOptionsOpen;
     string _lang = "zh";
     string? _aqOut;
     int _layerRetries;
@@ -46,6 +48,7 @@ public partial class Preview : Node
             else if (arg == "--help" || arg == "-h") { PrintHelp(); GetTree().Quit(); return; }
             else if (arg.StartsWith("--window=", StringComparison.OrdinalIgnoreCase)) _wanted = arg["--window=".Length..];
             else if (arg.StartsWith("--aq-state=", StringComparison.OrdinalIgnoreCase)) _aqState = arg["--aq-state=".Length..].Trim().ToLowerInvariant();
+            else if (arg.StartsWith("--aq-options=", StringComparison.OrdinalIgnoreCase)) SetAqOptionsArg(arg["--aq-options=".Length..]);
             else if (arg.StartsWith("--lang=", StringComparison.OrdinalIgnoreCase)) SetLanguageArg(arg["--lang=".Length..]);
             else if (arg.StartsWith("--aq-out=", StringComparison.OrdinalIgnoreCase)) SetAqOutArg("--aq-out", arg["--aq-out=".Length..]);
             else if (arg.StartsWith("--shots-out=", StringComparison.OrdinalIgnoreCase)) SetAqOutArg("--shots-out", arg["--shots-out=".Length..]);
@@ -77,7 +80,7 @@ public partial class Preview : Node
         ActionQueue.Lang.Dir = ProjectSettings.GlobalizePath("res://../../Mods/ActionQueue");
         LoadModLanguage(_lang);
         ActionQueue.Targets.Say = ActionQueue.Lang.F;
-        GD.Print($"preview fixture: window={_wanted ?? "(all)"} aq-state={_aqState} lang={_lang} aq-out={_aqOut ?? "(default)"}");
+        GD.Print($"preview fixture: window={_wanted ?? "(all)"} aq-state={_aqState} aq-options={(_aqOptionsOpen ? "open" : "closed")} lang={_lang} aq-out={_aqOut ?? "(default)"}");
         CallDeferred(nameof(OpenWindows));
     }
 
@@ -88,6 +91,7 @@ public partial class Preview : Node
             "  --shots                                  capture the default 3 windows, or only --window when given\n" +
             "  --window=<ActionQueue|CheatMenu|Mods>    initial window; with --shots only that window is captured\n" +
             "  --aq-state=empty|single|list|long|plan|saved|edit  (default list)\n" +
+            "  --aq-options=open|closed                  open the queue's folded options (default closed)\n" +
             "      empty   no sample steps\n" +
             "      single  one sample step\n" +
             "      list    3 sample steps (default)\n" +
@@ -106,6 +110,14 @@ public partial class Preview : Node
         if (v == "zh" || v.StartsWith("zh-", StringComparison.Ordinal) || v.StartsWith("zh_", StringComparison.Ordinal)) _lang = "zh";
         else if (v == "en" || v.StartsWith("en-", StringComparison.Ordinal) || v.StartsWith("en_", StringComparison.Ordinal)) _lang = "en";
         else GD.PrintErr("unknown --lang: " + value + " (use zh or en); using zh");
+    }
+
+    void SetAqOptionsArg(string value)
+    {
+        string v = value.Trim().ToLowerInvariant();
+        if (v == "open" || v == "1" || v == "true" || v == "yes") _aqOptionsOpen = true;
+        else if (v == "closed" || v == "0" || v == "false" || v == "no") _aqOptionsOpen = false;
+        else GD.PrintErr("unknown --aq-options: " + value + " (use open or closed); using closed");
     }
 
     void SetAqOutArg(string name, string value)
@@ -272,6 +284,7 @@ public partial class Preview : Node
                 foreach (Step step in ListSampleSteps(zh)) Queue.Add(step);
                 break;
         }
+        if (_aqOptionsOpen) window.ShowQueueOptions(true);
         GD.Print($"aq fixture: state={_aqState} steps={Queue.Steps.Count} presets={Queue.PresetNames.Count} lang={ActionQueue.Lang.Code}");
     }
 
