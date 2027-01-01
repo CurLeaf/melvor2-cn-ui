@@ -38,6 +38,10 @@ public partial class Preview : Node
         }
         if (!_shots) FitWindowToScreen();
         TranslationServer.SetLocale("zh_CN");
+        // 预览壳不经过模组 OnLoad：手动指向模组的语言目录，按简体中文构建窗口。
+        ActionQueue.Lang.Dir = ProjectSettings.GlobalizePath("res://../../Mods/ActionQueue");
+        ActionQueue.Lang.Load();
+        ActionQueue.Targets.Say = ActionQueue.Lang.F;
         CallDeferred(nameof(OpenWindows));
     }
 
@@ -46,7 +50,9 @@ public partial class Preview : Node
         try
         {
             _queue = new QueueWindow(GetTree());
+            SeedSampleQueue(_queue);
             _ = new CheatMenu.Menu(GetTree());
+            if (_shots) ShowSampleBadge();
 
             // Loader 主面板（模组管理）
             try
@@ -109,7 +115,7 @@ public partial class Preview : Node
             }
             var spacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             hb.AddChild(spacer);
-            var hint = new Label { Text = $"Tab / ←→ 切换 · 1-{_names.Length} 直达 · F12 截图 · H 隐藏栏" };
+            var hint = new Label { Text = $"示例数据 · Tab / ←→ 切换 · 1-{_names.Length} 直达 · F12 截图 · H 隐藏栏" };
             hint.AddThemeColorOverride("font_color", new Color(0.55f, 0.57f, 0.62f));
             hb.AddChild(hint);
 
@@ -136,6 +142,39 @@ public partial class Preview : Node
             _layers[i] = GetTree().Root.GetNodeOrNull<CanvasLayer>(_nodeNames[i]);
         }
         if (_layers.Any(l => l == null) && _layerRetries++ < 10) CallDeferred(nameof(CollectLayers));
+    }
+
+    // 仅预览：给动作队列放几条示例步骤，方便看列表、状态列和中文排版；不写入游戏存档。
+    static void SeedSampleQueue(QueueWindow window)
+    {
+        if (Queue.Steps.Count > 0) return;
+        Queue.Add(new Step { Entity = "MelvorBase:Woodcutting", TargetId = "Oak Tree", Name = "砍伐：橡树", Until = Until.Item, Amount = 100, Subject = "Oak Logs", SubjectName = "橡木原木" });
+        Queue.Add(new Step { Entity = "MelvorBase:Firemaking", TargetId = "Oak Logs", Name = "生火：橡木原木", Until = Until.Level, Amount = 10, Subject = "Firemaking", SubjectName = "生火" });
+        Queue.Add(new Step { Entity = "MelvorBase:Smithing", TargetId = "Bronze Bar", Name = "锻造：青铜锭", Until = Until.Times, Amount = 5 });
+        // 预览没有游戏数据，技能下拉默认是空的；放几个示例技能让表单看起来完整。
+        var pickField = typeof(QueueWindow).GetField("_skillPick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (pickField?.GetValue(window) is OptionButton pick)
+        {
+            pick.Clear();
+            foreach (string n in new[] { "砍伐", "生火", "锻造" }) pick.AddItem(n);
+            pick.Select(0);
+        }
+    }
+
+    // 截图不带顶部工具条，所以在画面右上角常驻一个「示例数据」标记，避免把预览假数据当成真实存档。
+    void ShowSampleBadge()
+    {
+        var layer = new CanvasLayer { Layer = 299 };
+        GetTree().Root.AddChild(layer);
+        var badge = new Label { Text = "示例数据 · 仅预览", MouseFilter = Control.MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
+        badge.AddThemeColorOverride("font_color", new Color(0.78f, 0.61f, 0.25f));
+        badge.AddThemeFontSizeOverride("font_size", 12);
+        layer.AddChild(badge);
+        badge.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        badge.OffsetLeft = -200;
+        badge.OffsetRight = -24;
+        badge.OffsetTop = 16;
+        badge.OffsetBottom = 36;
     }
 
     void SaveShot(int idx)

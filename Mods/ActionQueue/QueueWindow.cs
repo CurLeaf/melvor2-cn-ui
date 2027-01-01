@@ -28,6 +28,7 @@ public sealed partial class QueueWindow
     readonly Theme _theme = Lang.ThemeFor(s_theme);
     readonly CanvasLayer _layer = new() { Layer = 118, Name = "ActionQueue", Visible = false };
     readonly Label _status = Style.Label("", Style.Good);
+    Label _emptyHint = null!, _queueSummary = null!;
     readonly Label _now = Style.Label("", Style.Muted, 12);
     readonly OptionButton _skillPick = new() { CustomMinimumSize = new Vector2(170, 0) };
     readonly PickList<Target> _target = new(Lang.T("window.choose_what_do", "Choose what to do"), null!);
@@ -329,10 +330,10 @@ public sealed partial class QueueWindow
         modes.AddChild(modeHint);
         form.AddChild(modes);
         _stepForm.AddThemeConstantOverride("separation", 8);
+        _stepForm.AddChild(Style.Label(Lang.T("window.section.what", "1  What to do"), Style.Accent, 13));
 
         var what = new HBoxContainer();
         what.AddThemeConstantOverride("separation", 10);
-        what.AddChild(Fixed(Lang.T("window.label.do", "Do"), 50));
         _skillPick.ItemSelected += _ => { FillKinds(_untilPick, withStops: true); FillOrKinds(); FillTargets(null); UntilChanged(); };
         _target.Picked += _ =>
         {
@@ -355,6 +356,7 @@ public sealed partial class QueueWindow
         useNow.TooltipText = Lang.T("window.fills_skill_action_your_character", "Fills in the skill and the action your character is performing right now.");
         what.AddChild(useNow);
         _stepForm.AddChild(what);
+        _stepForm.AddChild(Style.Label(Lang.T("window.section.until", "2  When it is done"), Style.Accent, 13));
 
         var until = new HBoxContainer();
         until.AddThemeConstantOverride("separation", 10);
@@ -421,6 +423,9 @@ public sealed partial class QueueWindow
         _planLanePick.ItemSelected += i => { _lanePick.Select((int)i); _planShown = ""; Replan(); };
         until.AddChild(_lanePick);
         _addButton = MakeButton(Lang.T("window.add_step", "Add step"), AddStep);
+        StyleBoxFlat addOn = Style.Box(Style.GoodDim, 6, Style.Good, 1, 12, 6);
+        _addButton.AddThemeStyleboxOverride("normal", addOn);
+        _addButton.AddThemeStyleboxOverride("hover", Style.Box(new Color(0.16f, 0.38f, 0.23f), 6, Style.Good, 1, 12, 6));
         until.AddChild(_addButton);
         _cancelEdit.TooltipText = Lang.T("window.stop_editing_step_stays_as", "Stop editing: the step stays as it was.");
         _cancelEdit.Pressed += () => { EndEdit(); Say(Lang.T("window.nothing_was_changed", "Nothing was changed.")); };
@@ -512,6 +517,40 @@ public sealed partial class QueueWindow
         BuildSavedForm(form);
 
         // -- the queue
+        var queueCard = new PanelContainer();
+        queueCard.AddThemeStyleboxOverride("panel", Style.Surface());
+        var queueBox = new VBoxContainer();
+        queueBox.AddThemeConstantOverride("separation", 8);
+        queueCard.AddChild(queueBox);
+        body.AddChild(queueCard);
+        var queueHead = new HBoxContainer();
+        queueHead.AddThemeConstantOverride("separation", 10);
+        queueHead.AddChild(Style.Label(Lang.T("window.section.queue", "3  The queue"), Style.Accent, 13));
+        _queueSummary = Style.Label(Lang.P("window.queue.summary", Queue.Steps.Count, "{count} step", "{count} steps"), Style.Muted, 12);
+        _queueSummary.VerticalAlignment = VerticalAlignment.Center;
+        queueHead.AddChild(_queueSummary);
+        queueHead.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        StyleBoxFlat on = Style.Box(Style.GoodDim, 5, Style.Good, 1, 12, 5);
+        _repeat.AddThemeStyleboxOverride("pressed", on);
+        _repeat.AddThemeStyleboxOverride("hover_pressed", on);
+        _repeat.Toggled += pressed => { if (!_syncing) Queue.SetRepeat(pressed); };
+        StyleBoxFlat sideOn = Style.Box(Style.GoodDim, 5, Style.Good, 1, 12, 5);
+        _side.AddThemeStyleboxOverride("pressed", sideOn);
+        _side.AddThemeStyleboxOverride("hover_pressed", sideOn);
+        _side.TooltipText = Lang.T("window.with_multitask_mod_slots_switched", "With the Multitask mod's slots switched on, several steps run at the same time (the fish are cooked while more are caught).\nOFF: one step after another, as without Multitask.");
+        _side.Toggled += pressed => { if (!_syncing) Queue.SetSideBySide(pressed); };
+        queueHead.AddChild(_side);
+        queueHead.AddChild(_repeat);
+        _removeDone = MakeButton(Lang.T("window.remove_finished", "Remove finished"), RemoveFinished);
+        _removeDone.TooltipText = Lang.T("window.remove_finished.tip", "Takes out the steps that are over: done, skipped or not taken. A step that runs or waits stays.\nWith \"Start over at the end\" on, a finished step only waits for the next round, so it stays\n(in lanes, only the lanes that run once are cleared).");
+        _removeDone.Disabled = true;
+        queueHead.AddChild(_removeDone);
+        queueBox.AddChild(queueHead);
+        _emptyHint = Style.Label(Lang.T("window.queue.empty", "No steps yet: choose a skill and an action above, then press \"Add step\"."), Style.Muted, 12);
+        _emptyHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _emptyHint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        queueBox.AddChild(_emptyHint);
+
         _table = new Tree
         {
             Columns = 5, HideRoot = true, SelectMode = Tree.SelectModeEnum.Multi, ColumnTitlesVisible = true, AllowRmbSelect = false,
@@ -538,9 +577,10 @@ public sealed partial class QueueWindow
         _stepMenu = new PopupMenu { Theme = _theme };
         BuildStepMenu();
         _table.AddChild(_stepMenu);
-        body.AddChild(_table);
+        queueBox.AddChild(_table);
 
         // -- the idle action
+        queueBox.AddChild(new HSeparator());
         var idleRow = new HBoxContainer();
         idleRow.AddThemeConstantOverride("separation", 10);
         Label idleLabel = Style.Label(Lang.T("window.when_queue_waits_ends_do", "When the queue waits or ends, do"), Style.Muted);
@@ -557,7 +597,7 @@ public sealed partial class QueueWindow
         Button idleNow = MakeButton(Lang.T("window.use_what_i_am_doing", "Use what I am doing now"), UseCurrentForIdle);
         idleNow.TooltipText = Lang.T("window.uses_skill_action_your_character", "Uses the skill and the action your character is performing right now.");
         idleRow.AddChild(idleNow);
-        body.AddChild(idleRow);
+        queueBox.AddChild(idleRow);
         var optionRow = new HBoxContainer();
         optionRow.AddThemeConstantOverride("separation", 24);
         _idleAlways.TooltipText = Lang.T("window.idle_action_above_also_runs", "ON: the idle action above also runs while the queue is paused, finished or not used at all,\nwhenever your character does nothing. Press Stop on it in the game and it waits until you start something yourself.\nOFF: it only runs while the queue runs and after the queue has finished.");
@@ -566,16 +606,9 @@ public sealed partial class QueueWindow
         _gameCreate.TooltipText = Lang.T("window.smithing_crafting_fletching_runecrafting_beastcrafting", "ON: on the Smithing, Crafting, Fletching, Runecrafting, Beastcrafting, Cooking and Herblore pages,\nthe game's Create button (it then reads \"Add to queue\") puts the recipe at the end of the queue, with the\nstop option you chose there. With nothing left in the queue, it starts the recipe through the queue.\nThe \"+ Queue\" button next to it always adds to the queue, even when you lack the materials yet.");
         _gameCreate.Toggled += on => { if (!_syncing) Queue.SetGameCreate(on); };
         optionRow.AddChild(_gameCreate);
-        // "Remove finished" (0.20.0) sits at the right of this row, above "Remove all": the button row below is full at
-        // the window's normal width.
-        optionRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        _removeDone = MakeButton(Lang.T("window.remove_finished", "Remove finished"), RemoveFinished);
-        _removeDone.TooltipText = Lang.T("window.remove_finished.tip", "Takes out the steps that are over: done, skipped or not taken. A step that runs or waits stays.\nWith \"Start over at the end\" on, a finished step only waits for the next round, so it stays\n(in lanes, only the lanes that run once are cleared).");
-        _removeDone.Disabled = true;
-        optionRow.AddChild(_removeDone);
-        body.AddChild(optionRow);
+        queueBox.AddChild(optionRow);
         _idleState.Visible = false;
-        body.AddChild(_idleState);
+        queueBox.AddChild(_idleState);
 
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 10);
@@ -597,24 +630,14 @@ public sealed partial class QueueWindow
         _laneButton.Pressed += NextLane;
         buttons.AddChild(_laneButton);
         buttons.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        StyleBoxFlat on = Style.Box(Style.GoodDim, 5, Style.Good, 1, 12, 5);
-        _repeat.AddThemeStyleboxOverride("pressed", on);
-        _repeat.AddThemeStyleboxOverride("hover_pressed", on);
-        _repeat.Toggled += pressed => { if (!_syncing) Queue.SetRepeat(pressed); };
-        StyleBoxFlat sideOn = Style.Box(Style.GoodDim, 5, Style.Good, 1, 12, 5);
-        _side.AddThemeStyleboxOverride("pressed", sideOn);
-        _side.AddThemeStyleboxOverride("hover_pressed", sideOn);
-        _side.TooltipText = Lang.T("window.with_multitask_mod_slots_switched", "With the Multitask mod's slots switched on, several steps run at the same time (the fish are cooked while more are caught).\nOFF: one step after another, as without Multitask.");
-        _side.Toggled += pressed => { if (!_syncing) Queue.SetSideBySide(pressed); };
-        buttons.AddChild(_side);
-        buttons.AddChild(_repeat);
         buttons.AddChild(MakeButton(Lang.T("window.remove_all", "Remove all"), Queue.Clear));
-        body.AddChild(buttons);
+        queueBox.AddChild(buttons);
         _laneRepeats.AddThemeConstantOverride("separation", 12);
         _laneRepeats.Alignment = BoxContainer.AlignmentMode.End;
-        body.AddChild(_laneRepeats);
+        queueBox.AddChild(_laneRepeats);
 
         // -- the queue's own stop
+        queueBox.AddChild(new HSeparator());
         var stopRow = new HBoxContainer();
         stopRow.AddThemeConstantOverride("separation", 10);
         Label stopLabel = Style.Label(Lang.T("window.stop_whole_queue_when", "Stop the whole queue when"), Style.Muted);
@@ -655,7 +678,7 @@ public sealed partial class QueueWindow
             if (Queue.StopWhen is { } g) Say(StopSaid(g));
         };
         stopRow.AddChild(_stopTiming);
-        body.AddChild(stopRow);
+        queueBox.AddChild(stopRow);
         StopKindShown(fresh: false);
 
         // -- what comes after the queue (0.13.0, by madmousepad)
@@ -668,7 +691,7 @@ public sealed partial class QueueWindow
         _thenPick.TooltipText = thenLabel.TooltipText;
         _thenPick.ItemSelected += i => { if (!_syncing) PickThen((int)i); };
         thenRow.AddChild(_thenPick);
-        body.AddChild(thenRow);
+        queueBox.AddChild(thenRow);
 
         // ---- footer
         StyleBoxFlat footBox = Style.Box(Style.Sidebar, 0, null, 0, 18, 8);
@@ -683,6 +706,9 @@ public sealed partial class QueueWindow
         root.AddChild(foot);
 
         Queue.Changed += Repaint;
+        UntilChanged();
+        ShowFace();
+        Repaint();
         tree.Root.AddChild(_layer);
     }
 
@@ -3290,6 +3316,8 @@ public sealed partial class QueueWindow
         _syncing = false;
         _repeat.Text = Queue.Repeat ? Lang.T("window.start_over_at_end", "Start over at the end: ON") : Lang.T("window.start_over_at_end_off", "Start over at the end: OFF");
         _removeDone.Disabled = Queue.FinishedCount == 0;
+        _queueSummary.Text = Lang.P("window.queue.summary", Queue.Steps.Count, "{count} step", "{count} steps");
+        _emptyHint.Visible = Queue.Steps.Count == 0;
         PaintLaneRepeats();
         PaintRoom();
         _syncing = true;
