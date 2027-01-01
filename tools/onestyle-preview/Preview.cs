@@ -26,6 +26,15 @@ public partial class Preview : Node
     int _frames;
     bool _shots;
     string? _wanted;
+    int _wantedIndex = -1;
+    int[] _shotOrder = Array.Empty<int>();
+    // ActionQueue 预览夹具参数（仅影响预览壳，不写模组目录/真实存档）：
+    //   --aq-state=empty|single|list|long|plan|saved|edit（默认 list；edit 未实现，回退到 list）
+    //   --lang=zh|en（默认 zh；en 时重新按英语载入 Lang，窗口与示例按钮文案随之切换）
+    //   --aq-out=<后缀> / --shots-out=<后缀>（仅 ActionQueue 截图改名为 preview-actionqueue-<后缀>.png）
+    string _aqState = "list";
+    string _lang = "zh";
+    string? _aqOut;
     int _layerRetries;
     System.Reflection.MethodInfo? _hotkeysFrame;
 
@@ -34,15 +43,101 @@ public partial class Preview : Node
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             if (arg == "--shots") _shots = true;
+            else if (arg == "--help" || arg == "-h") { PrintHelp(); GetTree().Quit(); return; }
             else if (arg.StartsWith("--window=", StringComparison.OrdinalIgnoreCase)) _wanted = arg["--window=".Length..];
+            else if (arg.StartsWith("--aq-state=", StringComparison.OrdinalIgnoreCase)) _aqState = arg["--aq-state=".Length..].Trim().ToLowerInvariant();
+            else if (arg.StartsWith("--lang=", StringComparison.OrdinalIgnoreCase)) SetLanguageArg(arg["--lang=".Length..]);
+            else if (arg.StartsWith("--aq-out=", StringComparison.OrdinalIgnoreCase)) SetAqOutArg("--aq-out", arg["--aq-out=".Length..]);
+            else if (arg.StartsWith("--shots-out=", StringComparison.OrdinalIgnoreCase)) SetAqOutArg("--shots-out", arg["--shots-out=".Length..]);
+            else GD.Print("preview: ignoring unknown argument " + arg);
         }
+        if (_aqState == "edit")
+        {
+            // 编辑一步需要角色已加载的技能列表（_skills）；独立预览没有游戏数据，EditSelected 只会提示先选择一步。
+            // 因此不硬编码编辑态 UI，明确回退到默认列表。
+            GD.PrintErr("--aq-state=edit is not implemented in the preview (it needs the game's skill list); using --aq-state=list");
+            _aqState = "list";
+        }
+        else if (Array.IndexOf(new[] { "empty", "single", "list", "long", "plan", "saved" }, _aqState) < 0)
+        {
+            GD.PrintErr("unknown --aq-state: " + _aqState + " (use empty|single|list|long|plan|saved); using list");
+            _aqState = "list";
+        }
+        // 解析一次 --window：非法值报错；合法时 --shots 只截该窗口（默认仍依次截 3 个窗口）。
+        if (_wanted != null)
+        {
+            _wantedIndex = Array.FindIndex(_names, n => string.Equals(n, _wanted, StringComparison.OrdinalIgnoreCase));
+            if (_wantedIndex < 0) GD.PrintErr("unknown --window: " + _wanted + " (use " + string.Join(", ", _names) + ")");
+        }
+        _shotOrder = _wantedIndex >= 0 ? new[] { _wantedIndex } : Enumerable.Range(0, _names.Length).ToArray();
         if (!_shots) FitWindowToScreen();
-        TranslationServer.SetLocale("zh_CN");
-        // 预览壳不经过模组 OnLoad：手动指向模组的语言目录，按简体中文构建窗口。
+        bool zh = _lang != "en";
+        TranslationServer.SetLocale(zh ? "zh_CN" : "en");
+        // 预览壳不经过模组 OnLoad：手动指向模组的语言目录，按 --lang 构建窗口和示例按钮。
         ActionQueue.Lang.Dir = ProjectSettings.GlobalizePath("res://../../Mods/ActionQueue");
-        ActionQueue.Lang.Load();
+        LoadModLanguage(_lang);
         ActionQueue.Targets.Say = ActionQueue.Lang.F;
+        GD.Print($"preview fixture: window={_wanted ?? "(all)"} aq-state={_aqState} lang={_lang} aq-out={_aqOut ?? "(default)"}");
         CallDeferred(nameof(OpenWindows));
+    }
+
+    static void PrintHelp()
+    {
+        GD.Print(
+            "ActionQueue preview fixtures (arguments after `--`, forwarded by scripts/preview-mac.sh):\n" +
+            "  --shots                                  capture the default 3 windows, or only --window when given\n" +
+            "  --window=<ActionQueue|CheatMenu|Mods>    initial window; with --shots only that window is captured\n" +
+            "  --aq-state=empty|single|list|long|plan|saved|edit  (default list)\n" +
+            "      empty   no sample steps\n" +
+            "      single  one sample step\n" +
+            "      list    3 sample steps (default)\n" +
+            "      long    5 long sample steps/stops for overflow checks\n" +
+            "      saved   opens Saved queues with sample queues made through Queue.SavePreset\n" +
+            "      plan    opens the Plan an item page (computed plan rows need game data: table stays empty in preview)\n" +
+            "      edit    NOT IMPLEMENTED (needs the game's skill list); falls back to list\n" +
+            "  --lang=zh|en                             window and sample wording (default zh)\n" +
+            "  --aq-out=<suffix>, --shots-out=<suffix>  save ActionQueue shot as preview-actionqueue-<suffix>.png\n" +
+            "  --help                                   this help");
+    }
+
+    void SetLanguageArg(string value)
+    {
+        string v = value.Trim().ToLowerInvariant();
+        if (v == "zh" || v.StartsWith("zh-", StringComparison.Ordinal) || v.StartsWith("zh_", StringComparison.Ordinal)) _lang = "zh";
+        else if (v == "en" || v.StartsWith("en-", StringComparison.Ordinal) || v.StartsWith("en_", StringComparison.Ordinal)) _lang = "en";
+        else GD.PrintErr("unknown --lang: " + value + " (use zh or en); using zh");
+    }
+
+    void SetAqOutArg(string name, string value)
+    {
+        string suffix = value.Trim();
+        if (suffix.Length == 0) { GD.PrintErr(name + " needs a non-empty suffix"); return; }
+        if (suffix.IndexOfAny(new[] { '/', '\\' }) >= 0 || suffix.Contains("..") || suffix.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0)
+        {
+            GD.PrintErr(name + ": suffix must not contain path separators or invalid characters: " + suffix);
+            return;
+        }
+        _aqOut = suffix;
+    }
+
+    // 只切内存里的语言包，不调用 Lang.Choose（它会写 language.txt 到 Mods/ActionQueue）。
+    static void LoadModLanguage(string lang)
+    {
+        string code = lang == "en" ? ActionQueue.Lang.English : "zh-CN";
+        var use = typeof(ActionQueue.Lang).GetMethod("Use", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        bool ok = false;
+        if (use != null)
+        {
+            try { ok = use.Invoke(null, new object?[] { code, "" }) is true; }
+            catch (Exception e) { GD.PrintErr("language: " + e); }
+        }
+        if (!ok)
+        {
+            ActionQueue.Lang.Load();
+            GD.PrintErr("language: could not switch directly to " + code + "; loaded " + ActionQueue.Lang.Code);
+        }
+        GD.Print("language: " + ActionQueue.Lang.Code);
+        if (lang == "en" && !ActionQueue.Lang.IsEnglish) GD.PrintErr("language: --lang=en requested but loaded " + ActionQueue.Lang.Code);
     }
 
     void OpenWindows()
@@ -50,7 +145,7 @@ public partial class Preview : Node
         try
         {
             _queue = new QueueWindow(GetTree());
-            SeedSampleQueue(_queue);
+            ApplyQueueFixture(_queue);
             _ = new CheatMenu.Menu(GetTree());
             if (_shots) ShowSampleBadge();
 
@@ -97,17 +192,18 @@ public partial class Preview : Node
                 ContentMarginBottom = 6,
             };
             barPanel.AddThemeStyleboxOverride("panel", barStyle);
+            bool zh = _lang != "en";
             var hb = new HBoxContainer();
             hb.AddThemeConstantOverride("separation", 6);
             barPanel.AddChild(hb);
-            var brand = new Label { Text = "模组界面预览" };
+            var brand = new Label { Text = zh ? "模组界面预览" : "Mod UI Preview" };
             brand.AddThemeColorOverride("font_color", new Color(0.78f, 0.61f, 0.25f));
             brand.AddThemeConstantOverride("outline_size", 0);
             hb.AddChild(brand);
             for (int i = 0; i < _names.Length; i++)
             {
                 int idx = i;
-                var btn = new Button { Text = _names[i], FocusMode = Control.FocusModeEnum.None, TooltipText = $"快捷键 {i + 1}" };
+                var btn = new Button { Text = _names[i], FocusMode = Control.FocusModeEnum.None, TooltipText = zh ? $"快捷键 {i + 1}" : $"Hotkey {i + 1}" };
                 StyleButton(btn);
                 btn.Pressed += () => ShowWindow(idx);
                 hb.AddChild(btn);
@@ -115,19 +211,18 @@ public partial class Preview : Node
             }
             var spacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             hb.AddChild(spacer);
-            var hint = new Label { Text = $"示例数据 · Tab / ←→ 切换 · 1-{_names.Length} 直达 · F12 截图 · H 隐藏栏" };
+            var hint = new Label
+            {
+                Text = zh
+                    ? $"示例数据 · Tab / ←→ 切换 · 1-{_names.Length} 直达 · F12 截图 · H 隐藏栏"
+                    : $"Sample data · Tab / ←→ switch · 1-{_names.Length} jump · F12 screenshot · H hide bar",
+            };
             hint.AddThemeColorOverride("font_color", new Color(0.55f, 0.57f, 0.62f));
             hb.AddChild(hint);
 
             CollectLayers();
             // 默认首屏显示「模组管理」总览弹窗（Mods 页），与游戏里点开 Mods / F1 看到的界面一致。
-            int initial = Array.IndexOf(_names, "Mods");
-            if (_wanted != null)
-            {
-                int found = Array.FindIndex(_names, n => string.Equals(n, _wanted, StringComparison.OrdinalIgnoreCase));
-                if (found >= 0) initial = found;
-                else GD.PrintErr("unknown --window: " + _wanted + " (use " + string.Join(", ", _names) + ")");
-            }
+            int initial = _wantedIndex >= 0 ? _wantedIndex : Array.IndexOf(_names, "Mods");
             ShowWindow(initial);
             GD.Print("windows created");
         }
@@ -144,19 +239,141 @@ public partial class Preview : Node
         if (_layers.Any(l => l == null) && _layerRetries++ < 10) CallDeferred(nameof(CollectLayers));
     }
 
-    // 仅预览：给动作队列放几条示例步骤，方便看列表、状态列和中文排版；不写入游戏存档。
-    static void SeedSampleQueue(QueueWindow window)
+    // 仅预览：按 --aq-state 给动作队列注入示例步骤，方便反复截图验收不同状态；不写入真实存档或 queue.json。
+    // 预览不绑定角色（Queue.s_character 为空），Queue.Save()/SavePreset() 都不会落盘；先 Queue.Clear() 清掉可能残留的旧步骤。
+    void ApplyQueueFixture(QueueWindow window)
     {
-        if (Queue.Steps.Count > 0) return;
-        Queue.Add(new Step { Entity = "MelvorBase:Woodcutting", TargetId = "Oak Tree", Name = "砍伐：橡树", Until = Until.Item, Amount = 100, Subject = "Oak Logs", SubjectName = "橡木原木" });
-        Queue.Add(new Step { Entity = "MelvorBase:Firemaking", TargetId = "Oak Logs", Name = "生火：橡木原木", Until = Until.Level, Amount = 10, Subject = "Firemaking", SubjectName = "生火" });
-        Queue.Add(new Step { Entity = "MelvorBase:Smithing", TargetId = "Bronze Bar", Name = "锻造：青铜锭", Until = Until.Times, Amount = 5 });
-        // 预览没有游戏数据，技能下拉默认是空的；放几个示例技能让表单看起来完整。
+        bool zh = _lang != "en";
+        Queue.Clear();
+        SeedSampleSkills(window, zh);
+        switch (_aqState)
+        {
+            case "empty":
+                break;
+            case "single":
+                Queue.Add(ListSampleSteps(zh).First());
+                break;
+            case "long":
+                foreach (Step step in LongSampleSteps(zh)) Queue.Add(step);
+                break;
+            case "plan":
+                // 计划页可打开，但计算计划行需要真实 Game 数据（_game == null 时 Replan 直接返回），表格保持为空。
+                foreach (Step step in ListSampleSteps(zh)) Queue.Add(step);
+                window.ShowPage(1);
+                break;
+            case "saved":
+                {
+                    string last = SeedSavedPresets(zh);
+                    window.ShowPage(2);
+                    if (last != "") window.SelectSaved(last);
+                    break;
+                }
+            default:
+                foreach (Step step in ListSampleSteps(zh)) Queue.Add(step);
+                break;
+        }
+        GD.Print($"aq fixture: state={_aqState} steps={Queue.Steps.Count} presets={Queue.PresetNames.Count} lang={ActionQueue.Lang.Code}");
+    }
+
+    static IEnumerable<Step> ListSampleSteps(bool zh)
+    {
+        yield return MakeStep(zh, "MelvorBase:Woodcutting", "Oak Tree", "砍伐：橡树", "Woodcutting: Oak Tree", Until.Item, 100, "Oak Logs", "橡木原木", "Oak Logs");
+        yield return MakeStep(zh, "MelvorBase:Firemaking", "Oak Logs", "生火：橡木原木", "Firemaking: Oak Logs", Until.Level, 10, "Firemaking", "生火", "Firemaking");
+        yield return MakeStep(zh, "MelvorBase:Smithing", "Bronze Bar", "锻造：青铜锭", "Smithing: Bronze Bar", Until.Times, 5);
+    }
+
+    static IEnumerable<Step> LongSampleSteps(bool zh)
+    {
+        yield return MakeStep(zh, "MelvorBase:Woodcutting", "Redwood Tree",
+            "砍伐：红杉神木（超长步骤名称用于验证列表与按钮溢出）",
+            "Woodcutting: Redwood Tree (very long step name for list overflow)",
+            Until.Item, 100000, "Redwood Logs",
+            "红杉原木（超长停止条件用于验证列宽与省略）",
+            "Redwood Logs (long stop condition to check column width and ellipsis)");
+        yield return MakeStep(zh, "MelvorBase:Firemaking", "Redwood Logs",
+            "生火：红杉原木", "Firemaking: Redwood Logs",
+            Until.Level, 99, "Firemaking", "生火", "Firemaking");
+        var smith = MakeStep(zh, "MelvorBase:Smithing", "Mithril Platebody",
+            "锻造：秘银板甲（超长步骤名称用于验证列表与按钮溢出）",
+            "Smithing: Mithril Platebody (very long step name for list overflow)",
+            Until.Spent, 500, "Mithril Platebody",
+            "秘银板甲（超长停止条件用于验证列宽与省略）",
+            "Mithril Platebody (long stop condition to check column width and ellipsis)");
+        smith.SetOthers(new[]
+        {
+            new Goal
+            {
+                Until = Until.Made, Amount = 25, Subject = "Mithril Bar",
+                SubjectName = zh ? "秘银锭（第二个停止条件用于验证超长目标文案）" : "Mithril Bar (second stop condition for very long goal text)",
+            },
+        });
+        yield return smith;
+        var fletch = MakeStep(zh, "MelvorBase:Fletching", "Redwood Shortbow",
+            "制弓：红杉短弓（超长步骤名称用于验证列表与按钮溢出）",
+            "Fletching: Redwood Shortbow (very long step name for list overflow)",
+            Until.Made, 200, "Redwood Shortbow",
+            "红杉短弓（超长停止条件用于验证列宽与省略）",
+            "Redwood Shortbow (long stop condition to check column width and ellipsis)");
+        fletch.If = new Goal
+        {
+            Until = Until.Item, Amount = 5000, Subject = "Redwood Logs",
+            SubjectName = zh ? "红杉原木（仅在库存足够时执行）" : "Redwood Logs (only when the bank holds enough)",
+        };
+        yield return fletch;
+        yield return MakeStep(zh, "MelvorBase:Runecrafting", "Air Rune",
+            "符文制作：空气符文（超长步骤名称用于验证列表与按钮溢出）",
+            "Runecrafting: Air Rune (very long step name for list overflow)",
+            Until.Item, 100000, "Air Rune",
+            "空气符文（超长停止条件用于验证列宽与滚动）",
+            "Air Rune (long stop condition to check column width and scrolling)");
+    }
+
+    static string SeedSavedPresets(bool zh)
+    {
+        string last = "";
+        void Save(string name, params Step[] steps)
+        {
+            Queue.Clear();
+            foreach (Step step in steps) Queue.Add(step);
+            if (Queue.SavePreset(name, out string message)) last = name;
+            else GD.PrintErr("preview saved fixture: " + message);
+        }
+        Save(zh ? "伐木与生火（示例）" : "Woodcutting and Firemaking (sample)",
+            MakeStep(zh, "MelvorBase:Woodcutting", "Oak Tree", "砍伐：橡树", "Woodcutting: Oak Tree", Until.Item, 100, "Oak Logs", "橡木原木", "Oak Logs"),
+            MakeStep(zh, "MelvorBase:Firemaking", "Oak Logs", "生火：橡木原木", "Firemaking: Oak Logs", Until.Level, 10, "Firemaking", "生火", "Firemaking"),
+            MakeStep(zh, "MelvorBase:Woodcutting", "Willow Tree", "砍伐：柳树", "Woodcutting: Willow Tree", Until.Item, 500, "Willow Logs", "柳木原木", "Willow Logs"));
+        Save(zh ? "锻造青铜工具（示例）" : "Smithing Bronze Bars (sample)",
+            MakeStep(zh, "MelvorBase:Smithing", "Bronze Bar", "锻造：青铜锭", "Smithing: Bronze Bar", Until.Times, 50, "Bronze Bar", "青铜锭", "Bronze Bar"),
+            MakeStep(zh, "MelvorBase:Smithing", "Bronze Dagger", "锻造：青铜匕首", "Smithing: Bronze Dagger", Until.Made, 20, "Bronze Dagger", "青铜匕首", "Bronze Dagger"));
+        Save(zh ? "钓鱼与烹饪（示例）" : "Fishing and Cooking (sample)",
+            MakeStep(zh, "MelvorBase:Fishing", "Shrimp", "钓鱼：虾", "Fishing: Shrimp", Until.Item, 200, "Raw Shrimp", "生虾", "Raw Shrimp"),
+            MakeStep(zh, "MelvorBase:Cooking", "Raw Shrimp", "烹饪：生虾", "Cooking: Raw Shrimp", Until.Spent, 200, "Raw Shrimp", "生虾", "Raw Shrimp"));
+        return last;
+    }
+
+    static Step MakeStep(bool zh, string entity, string targetId, string nameZh, string nameEn, Until until, double amount,
+        string subject = "", string subjectZh = "", string subjectEn = "")
+    {
+        return new Step
+        {
+            Entity = entity,
+            TargetId = targetId,
+            Name = zh ? nameZh : nameEn,
+            Until = until,
+            Amount = amount,
+            Subject = subject,
+            SubjectName = subject == "" ? "" : zh ? subjectZh : subjectEn,
+        };
+    }
+
+    static void SeedSampleSkills(QueueWindow window, bool zh)
+    {
+        // 预览没有游戏数据，技能下拉默认是空的；放几个示例技能让表单看起来完整（随 --lang 切换）。
         var pickField = typeof(QueueWindow).GetField("_skillPick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         if (pickField?.GetValue(window) is OptionButton pick)
         {
             pick.Clear();
-            foreach (string n in new[] { "砍伐", "生火", "锻造" }) pick.AddItem(n);
+            foreach (string n in zh ? new[] { "砍伐", "生火", "锻造" } : new[] { "Woodcutting", "Firemaking", "Smithing" }) pick.AddItem(n);
             pick.Select(0);
         }
     }
@@ -166,7 +383,12 @@ public partial class Preview : Node
     {
         var layer = new CanvasLayer { Layer = 299 };
         GetTree().Root.AddChild(layer);
-        var badge = new Label { Text = "示例数据 · 仅预览", MouseFilter = Control.MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
+        var badge = new Label
+        {
+            Text = _lang == "en" ? "Sample data · preview only" : "示例数据 · 仅预览",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
         badge.AddThemeColorOverride("font_color", new Color(0.78f, 0.61f, 0.25f));
         badge.AddThemeFontSizeOverride("font_size", 12);
         layer.AddChild(badge);
@@ -177,6 +399,12 @@ public partial class Preview : Node
         badge.OffsetBottom = 36;
     }
 
+    string ShotName(int idx)
+    {
+        if (idx == QueueIndex && _aqOut != null) return $"preview-actionqueue-{_aqOut}.png";
+        return _shotFiles[idx];
+    }
+
     void SaveShot(int idx)
     {
         if (idx < 0 || idx >= _shotFiles.Length) return;
@@ -184,7 +412,7 @@ public partial class Preview : Node
         if (img == null) return;
         string dir = ProjectSettings.GlobalizePath("res://shots");
         DirAccess.MakeDirRecursiveAbsolute(dir);
-        string path = dir + "/" + _shotFiles[idx];
+        string path = dir + "/" + ShotName(idx);
         Error err = img.SavePng(path);
         if (err != Error.Ok) GD.PrintErr("screenshot failed: " + path + " (" + err + ")");
         else GD.Print("saved " + path);
@@ -339,16 +567,17 @@ public partial class Preview : Node
             if (slot >= 0 && slot % 12 == 0)
             {
                 int step = slot / 12;
-                if (step < _names.Length) ShowWindow(step);
-                else if (step == _names.Length) GetTree().Quit();
+                if (step < _shotOrder.Length) ShowWindow(_shotOrder[step]);
+                else if (step == _shotOrder.Length) GetTree().Quit();
             }
             else if (slot > 0 && slot % 12 == 4)
             {
                 int step = slot / 12;
-                if (step < _shotFiles.Length)
+                if (step < _shotOrder.Length)
                 {
-                    if (step == QueueIndex) FitQueue();
-                    SaveShot(step);
+                    int window = _shotOrder[step];
+                    if (window == QueueIndex) FitQueue();
+                    SaveShot(window);
                 }
             }
         }
