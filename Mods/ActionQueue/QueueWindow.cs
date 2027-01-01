@@ -458,7 +458,6 @@ public sealed partial class QueueWindow
         actions.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
         actions.AddChild(_cancelEdit);
         actions.AddChild(_addButton);
-        _stepForm.AddChild(actions);
         // -- the other goals, under the first (0.15.0: up to three rows, "+ or" adds one)
         foreach (GoalRow r in _ors)
         {
@@ -540,6 +539,9 @@ public sealed partial class QueueWindow
         nowRow.AddChild(_now);
         nowRow.AddChild(_thenEquip);   // (0.21.0, shown only for a recipe that makes something to put on)
         _stepForm.AddChild(nowRow);
+        // The submit row comes after every field of the step, including the optional "only if" row,
+        // so "Add step" is never shown before something the player may still want to set.
+        _stepForm.AddChild(actions);
         form.AddChild(_stepForm);
         BuildPlanForm(form);
         BuildSavedForm(form);
@@ -815,8 +817,6 @@ public sealed partial class QueueWindow
         _planAll.Toggled += _ => { _planAllSet = true; _planShown = ""; Replan(); };
         _planSkip.TooltipText = Lang.T("window.plan.skip_enough_tip", "Ticked: every step of this plan gets \"only if the bank holds fewer than N\" of the item. A round in which the bank\nalready holds N then takes none of the chain: no ore is mined for bars nobody needs.\nEach step is looked at when its turn comes, and one that has started carries on. A sale at the end is not skipped.\nA round in which nothing in the queue is taken ends the queue. Only with \"Own in total\". Ticked by itself while \"Start over at the end\" is on.");
         _planSkip.Toggled += _ => { _planSkipSet = true; _planShown = ""; Replan(); };
-        row.AddChild(_planLanePick);
-        row.AddChild(_planAdd);
         _planForm.AddChild(row);
         var options = new HBoxContainer();
         options.AddThemeConstantOverride("separation", 18);
@@ -843,6 +843,13 @@ public sealed partial class QueueWindow
         _planNote.ClipText = true;
         _planNote.MouseFilter = Control.MouseFilterEnum.Stop;
         _planForm.AddChild(_planNote);
+        // Same rule as the step form: the submit row follows the options and the preview.
+        var actions = new HBoxContainer();
+        actions.AddThemeConstantOverride("separation", 8);
+        actions.AddChild(_planLanePick);
+        actions.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        actions.AddChild(_planAdd);
+        _planForm.AddChild(actions);
         form.AddChild(_planForm);
     }
 
