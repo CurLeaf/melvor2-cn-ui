@@ -82,18 +82,18 @@ internal static class Catalog
         if (c.Entity is not CombatEntity combat) return list;
         if (game.Entities.TryGetObjectById("MelvorBase:Slayer", out GameEntity? s) && s is SlayerEntity slayer)
             foreach (var master in slayer.Tasks.ActiveMasters.Keys)
-                list.Add(new Info(new Target(master.Id, Lang.F("step.name.slayer", "Slayer tasks of {master}  (follows the task)", ("master", master.DisplayName.Text)), Targets.Slayer),
-                    null, Lang.T("catalog.slayer_tasks", "Slayer tasks"), null, "", master.Icon, master.UnlockRequirements, true));
+                list.Add(new Info(new Target(master.Id, Lang.F("step.name.slayer", ("master", master.DisplayName.Text)), Targets.Slayer),
+                    null, Lang.T("catalog.slayer_tasks"), null, "", master.Icon, master.UnlockRequirements, true));
         foreach (BaseCombatArea area in combat.Areas.ActiveAreas.Keys)
         {
-            string group = area.Category?.DisplayName.Text ?? Lang.T("catalog.combat_group", "Combat");
+            string group = area.Category?.DisplayName.Text ?? Lang.T("catalog.combat_group");
             bool shown = area.DisplayRequirements?.AreMet ?? true;
             if (area is CombatArea normal)
                 foreach (Enemy e in normal.Enemies)
                     list.Add(new Info(new Target(e.Id, $"{e.DisplayName.Text}  ({area.DisplayName.Text})", area.Id), null, group, area.Category?.Icon,
                         area.DisplayName.Text, e.Sprite, area.UnlockRequirements, shown && (e.DisplayRequirements?.AreMet ?? true)));
             else if (area is Dungeon dungeon)
-                list.Add(new Info(new Target(dungeon.Id, Lang.F("step.name.dungeon", "Dungeon: {dungeon}", ("dungeon", dungeon.DisplayName.Text)), Targets.Dungeon), null, group, area.Category?.Icon,
+                list.Add(new Info(new Target(dungeon.Id, Lang.F("step.name.dungeon", ("dungeon", dungeon.DisplayName.Text)), Targets.Dungeon), null, group, area.Category?.Icon,
                     "", dungeon.Icon, area.UnlockRequirements, shown));
         }
         return list;
@@ -114,7 +114,7 @@ internal static class Catalog
         {
             if (level.IsMet) continue;
             GameEntity? of = level.Component?.Entity;
-            return of == null || ReferenceEquals(of, skill) ? Lang.F("catalog.lv", "Lv {level}", ("level", level.Level)) : $"{of.DisplayName.Text} {level.Level}";
+            return of == null || ReferenceEquals(of, skill) ? Lang.F("catalog.lv", ("level", level.Level)) : $"{of.DisplayName.Text} {level.Level}";
         }
         return "";
     }
@@ -128,7 +128,7 @@ internal static class Catalog
         var list = new List<PickEntry<Target>>();
         List<Info> infos;
         try { infos = Infos(game, action); }
-        catch (Exception e) { Queue.Log(Lang.F("log.catalog_read_failed", "Catalog: {skill} could not be read: {why}", ("skill", skill.DisplayName.Text), ("why", e.Message))); infos = new List<Info>(); }
+        catch (Exception e) { Queue.Log(Lang.F("log.catalog_read_failed", ("skill", skill.DisplayName.Text), ("why", e.Message))); infos = new List<Info>(); }
         // A skill the catalog cannot read still gets a usable, flat list.
         if (infos.Count == 0) infos = Targets.All(action).Select(t => new Info(t, null, "", null, "", null, null, true)).ToList();
         bool oneGroup = infos.Where(i => i.Shown).Select(i => i.Group).Distinct().Count() <= 1;
@@ -148,9 +148,9 @@ internal static class Catalog
             if (!i.Shown && key != keepKey) continue;
             bool can = Targets.CanStart(action, i.Target, out string problem);
             string hint = can ? "" : LevelHint(i.Requirements, skill);
-            if (!can && hint == "") hint = Lang.T("catalog.target.locked", "locked");
+            if (!can && hint == "") hint = Lang.T("catalog.target.locked");
             string tip = can ? "" : char.ToUpper(problem[0]) + problem[1..] + ".";
-            if (!i.Shown) { hint = Lang.T("catalog.hidden_now", "hidden now"); tip = Lang.T("catalog.game_shows_one_only_at", "The game shows this one only at certain times (a quest step)."); }
+            if (!i.Shown) { hint = Lang.T("catalog.hidden_now"); tip = Lang.T("catalog.game_shows_one_only_at"); }
             list.Add(new PickEntry<Target>(key, i.Target.Name, i.Target, oneGroup ? "" : i.Group, oneGroup ? "" : i.Subgroup,
                 IconOf(i), groupIcons.GetValueOrDefault(i.Group), hint, tip, Enabled: true, Muted: !can || !i.Shown, Keywords: i.Group + " " + i.Subgroup));
         }

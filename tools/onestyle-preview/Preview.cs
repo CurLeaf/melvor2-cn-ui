@@ -32,7 +32,6 @@ public partial class Preview : Node
     // ActionQueue 预览夹具参数（仅影响预览壳，不写模组目录/真实存档）：
     //   --aq-state=empty|single|list|long|plan|saved|edit（默认 list；edit 未实现，回退到 list）
     //   --aq-options=open|closed（默认 closed；open 时把 ActionQueue 的队列选项展开）
-    //   --lang=...（只支持简体中文；为兼容旧命令仍接受该参数，但不会切换语言）
     //   --aq-out=<后缀> / --shots-out=<后缀>（仅 ActionQueue 截图改名为 preview-actionqueue-<后缀>.png）
     string _aqState = "list";
     bool _aqOptionsOpen;
@@ -49,37 +48,37 @@ public partial class Preview : Node
             else if (arg.StartsWith("--window=", StringComparison.OrdinalIgnoreCase)) _wanted = arg["--window=".Length..];
             else if (arg.StartsWith("--aq-state=", StringComparison.OrdinalIgnoreCase)) _aqState = arg["--aq-state=".Length..].Trim().ToLowerInvariant();
             else if (arg.StartsWith("--aq-options=", StringComparison.OrdinalIgnoreCase)) SetAqOptionsArg(arg["--aq-options=".Length..]);
-            else if (arg.StartsWith("--lang=", StringComparison.OrdinalIgnoreCase)) GD.Print("preview: 界面固定为简体中文，已忽略 --lang=" + arg["--lang=".Length..]);
             else if (arg.StartsWith("--aq-out=", StringComparison.OrdinalIgnoreCase)) SetAqOutArg("--aq-out", arg["--aq-out=".Length..]);
             else if (arg.StartsWith("--shots-out=", StringComparison.OrdinalIgnoreCase)) SetAqOutArg("--shots-out", arg["--shots-out=".Length..]);
-            else GD.Print("preview: ignoring unknown argument " + arg);
+            else GD.Print("预览：忽略未知参数 " + arg);
         }
         if (_aqState == "edit")
         {
             // 编辑一步需要角色已加载的技能列表（_skills）；独立预览没有游戏数据，EditSelected 只会提示先选择一步。
             // 因此不硬编码编辑态 UI，明确回退到默认列表。
-            GD.PrintErr("--aq-state=edit is not implemented in the preview (it needs the game's skill list); using --aq-state=list");
+            GD.PrintErr("预览未实现 --aq-state=edit（它需要游戏的技能列表），改用 --aq-state=list");
             _aqState = "list";
         }
         else if (Array.IndexOf(new[] { "empty", "single", "list", "long", "plan", "saved" }, _aqState) < 0)
         {
-            GD.PrintErr("unknown --aq-state: " + _aqState + " (use empty|single|list|long|plan|saved); using list");
+            GD.PrintErr("未知的 --aq-state：" + _aqState + "（可用 empty|single|list|long|plan|saved），改用 list");
             _aqState = "list";
         }
         // 解析一次 --window：非法值报错；合法时 --shots 只截该窗口（默认仍依次截 3 个窗口）。
         if (_wanted != null)
         {
             _wantedIndex = Array.FindIndex(_names, n => string.Equals(n, _wanted, StringComparison.OrdinalIgnoreCase));
-            if (_wantedIndex < 0) GD.PrintErr("unknown --window: " + _wanted + " (use " + string.Join(", ", _names) + ")");
+            if (_wantedIndex < 0) GD.PrintErr("未知的 --window：" + _wanted + "（可用 " + string.Join("、", _names) + "）");
         }
         _shotOrder = _wantedIndex >= 0 ? new[] { _wantedIndex } : Enumerable.Range(0, _names.Length).ToArray();
         if (!_shots) FitWindowToScreen();
         TranslationServer.SetLocale("zh_CN");
-        // 预览壳不经过模组 OnLoad：手动指向模组的语言目录并载入固定的简体中文包。
+        // 预览壳不经过模组 OnLoad：手动指向模组的语言目录并载入简体中文文案。
         ActionQueue.Lang.Dir = ProjectSettings.GlobalizePath("res://../../Mods/ActionQueue");
-        LoadModLanguage();
+        ActionQueue.Lang.Load();
         ActionQueue.Targets.Say = ActionQueue.Lang.F;
-        GD.Print($"preview fixture: window={_wanted ?? "(all)"} aq-state={_aqState} aq-options={(_aqOptionsOpen ? "open" : "closed")} lang={ActionQueue.Lang.Code} aq-out={_aqOut ?? "(default)"}");
+        GD.Print("界面语言：简体中文");
+        GD.Print($"预览夹具：窗口={_wanted ?? "（全部）"} aq-state={_aqState} aq-options={(_aqOptionsOpen ? "展开" : "收起")} aq-out={_aqOut ?? "（默认）"}");
         CallDeferred(nameof(OpenWindows));
     }
 
@@ -98,7 +97,6 @@ public partial class Preview : Node
             "      saved   打开「已保存的队列」，用 Queue.SavePreset 生成示例队列\n" +
             "      plan    打开计划页（计算计划行需要游戏数据，预览里表格为空）\n" +
             "      edit    未实现（需要游戏的技能列表），回退为 list\n" +
-            "  --lang=任意值                            界面固定为简体中文，参数仍接受但会被忽略\n" +
             "  --aq-out=<后缀>, --shots-out=<后缀>      动作队列截图保存为 preview-actionqueue-<后缀>.png\n" +
             "  --help                                   显示本帮助");
     }
@@ -108,26 +106,19 @@ public partial class Preview : Node
         string v = value.Trim().ToLowerInvariant();
         if (v == "open" || v == "1" || v == "true" || v == "yes") _aqOptionsOpen = true;
         else if (v == "closed" || v == "0" || v == "false" || v == "no") _aqOptionsOpen = false;
-        else GD.PrintErr("unknown --aq-options: " + value + " (use open or closed); using closed");
+        else GD.PrintErr("未知的 --aq-options：" + value + "（可用 open 或 closed），改用 closed");
     }
 
     void SetAqOutArg(string name, string value)
     {
         string suffix = value.Trim();
-        if (suffix.Length == 0) { GD.PrintErr(name + " needs a non-empty suffix"); return; }
+        if (suffix.Length == 0) { GD.PrintErr(name + " 需要非空后缀"); return; }
         if (suffix.IndexOfAny(new[] { '/', '\\' }) >= 0 || suffix.Contains("..") || suffix.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0)
         {
-            GD.PrintErr(name + ": suffix must not contain path separators or invalid characters: " + suffix);
+            GD.PrintErr(name + "：后缀不能包含路径分隔符或非法字符：" + suffix);
             return;
         }
         _aqOut = suffix;
-    }
-
-    // 载入固定的简体中文包（Lang.Load 已强制 zh-CN）。
-    static void LoadModLanguage()
-    {
-        ActionQueue.Lang.Load();
-        GD.Print("界面语言：" + ActionQueue.Lang.Code);
     }
 
     void OpenWindows()
@@ -259,7 +250,7 @@ public partial class Preview : Node
                 break;
         }
         if (_aqOptionsOpen) window.ShowQueueOptions(true);
-        GD.Print($"aq fixture: state={_aqState} steps={Queue.Steps.Count} presets={Queue.PresetNames.Count} lang={ActionQueue.Lang.Code}");
+        GD.Print($"动作队列夹具：状态={_aqState} 步骤数={Queue.Steps.Count} 预设数={Queue.PresetNames.Count}");
     }
 
     static IEnumerable<Step> ListSampleSteps()
@@ -315,7 +306,7 @@ public partial class Preview : Node
             Queue.Clear();
             foreach (Step step in steps) Queue.Add(step);
             if (Queue.SavePreset(name, out string message)) last = name;
-            else GD.PrintErr("preview saved fixture: " + message);
+            else GD.PrintErr("预览已保存队列夹具：" + message);
         }
         Save("伐木与生火（示例）",
             MakeStep("MelvorBase:Woodcutting", "Oak Tree", "砍伐：橡树", Until.Item, 100, "Oak Logs", "橡木原木"),
@@ -393,7 +384,7 @@ public partial class Preview : Node
         DirAccess.MakeDirRecursiveAbsolute(dir);
         string path = dir + "/" + ShotName(idx);
         Error err = img.SavePng(path);
-        if (err != Error.Ok) GD.PrintErr("screenshot failed: " + path + " (" + err + ")");
+        if (err != Error.Ok) GD.PrintErr("截图失败：" + path + "（" + err + "）");
         else GD.Print("saved " + path);
     }
 

@@ -3,8 +3,9 @@ using System.Collections.Generic;
 namespace PhoneScreen;
 
 /// <summary>
-/// Simplified Chinese (zh-CN) tables for Lang.cs. The key is the English text exactly as the code writes it; English
-/// is the fallback for anything missing or wrong. Places in a sentence are {0}, {1}.
+/// Simplified Chinese (zh-CN) tables for Lang.cs. The key is the source text exactly as the code writes it; a missing
+/// or wrong entry is reported by Lang and shown as a neutral placeholder, never as English. Places in a sentence are
+/// {0}, {1}.
 /// </summary>
 internal static class Text
 {
@@ -70,8 +71,6 @@ internal static class Text
         ["Relay: {0}"] = "中继：{0}",
         ["Start"] = "启动",
         ["Stop"] = "停止",
-        ["Language:"] = "语言：",
-        ["Language of this mod's windows and phone page. Names that come from the game stay as the game writes them."] = "本模组的窗口和手机页面使用的语言。来自游戏的名称保持游戏原样。",
         ["Port {0} is already in use."] = "端口 {0} 已被占用。",
         ["Serving the phone page on {0}"] = "正在 {0} 提供手机页面服务",
         ["Phones connected"] = "已连接手机",
@@ -100,6 +99,7 @@ internal static class Text
         ["Unknown command."] = "未知命令。",
         ["It did not work: {0}"] = "操作失败：{0}",
         ["(from the phone)"] = "（来自手机）",
+        ["{0} (from the phone)"] = "{0}（来自手机）",
         ["Follow your character from your phone's browser on the same Wi-Fi."] = "在同一个 Wi-Fi 下用手机浏览器查看你的角色。",
         ["Phone"] = "手机",
         ["The phone screen is off in the game."] = "游戏中的手机端已关闭。",

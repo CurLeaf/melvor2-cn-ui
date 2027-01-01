@@ -39,24 +39,12 @@ public sealed record Target(string Id, string Name, string Extra = "");
 public static class Targets
 {
     /// <summary>
-    /// The words of this file (0.14.0). Action Queue gives them its language (Lang.F); Multitask and Phone
-    /// Screen, which build this file too, keep the English. A text is a whole sentence with named places: {item}, {amount:N0}.
+    /// Translates the words of this file. Action Queue installs <c>Lang.F</c>; Phone Screen installs its own Chinese
+    /// lookup. A text is a whole sentence with named places: {item}, {amount:N0}.
     /// </summary>
-    public static Func<string, string, (string Name, object? Value)[], string> Say = English;
+    public static Func<string, (string Name, object? Value)[], string> Say = (id, args) => "（缺少文案）";
 
-    internal static string W(string id, string en, params (string Name, object? Value)[] args) => Say(id, en, args);
-
-    static string English(string id, string en, (string Name, object? Value)[] args)
-    {
-        if (args.Length == 0) return en;
-        return System.Text.RegularExpressions.Regex.Replace(en, @"\{([A-Za-z_][A-Za-z0-9_]*)(:[^{}]*)?\}", m =>
-        {
-            foreach ((string Name, object? Value) a in args)
-                if (a.Name == m.Groups[1].Value)
-                    return a.Value is IFormattable f && m.Groups[2].Success ? f.ToString(m.Groups[2].Value[1..], null) : a.Value?.ToString() ?? "";
-            return m.Value;
-        });
-    }
+    internal static string W(string id, params (string Name, object? Value)[] args) => Say(id, args);
 
     public const string Dungeon = "dungeon";
     /// <summary>A combat target that is not one fixed monster but "whatever this slayer master's task is".</summary>
@@ -115,13 +103,13 @@ public static class Targets
         var list = new List<Target>();
         if (c.Entity is not CombatEntity combat) return list;
         if (s_slayer != null)
-            list.AddRange(s_slayer.Tasks.ActiveMasters.Keys.Select(m => new Target(m.Id, W("step.name.slayer", "Slayer tasks of {master}  (follows the task)", ("master", m.DisplayName.Text)), Slayer)));
+            list.AddRange(s_slayer.Tasks.ActiveMasters.Keys.Select(m => new Target(m.Id, W("step.name.slayer", ("master", m.DisplayName.Text)), Slayer)));
         foreach (BaseCombatArea area in combat.Areas.ActiveAreas.Keys)
         {
             if (area is CombatArea normal)
                 list.AddRange(normal.Enemies.Select(e => new Target(e.Id, $"{e.DisplayName.Text}  ({area.DisplayName.Text})", area.Id)));
             else if (area is Dungeon dungeon)
-                list.Add(new Target(dungeon.Id, W("step.name.dungeon", "Dungeon: {dungeon}", ("dungeon", dungeon.DisplayName.Text)), Dungeon));
+                list.Add(new Target(dungeon.Id, W("step.name.dungeon", ("dungeon", dungeon.DisplayName.Text)), Dungeon));
         }
         return list;
     }
@@ -179,7 +167,7 @@ public static class Targets
         if (action is CombatActionComponent { Entity: CombatEntity combat })
         {
             BaseCombatArea? area = combat.Areas.CurrentArea?.Area;
-            if (area is Dungeon dungeon) return new Target(dungeon.Id, W("step.name.dungeon", "Dungeon: {dungeon}", ("dungeon", dungeon.DisplayName.Text)), Dungeon);
+            if (area is Dungeon dungeon) return new Target(dungeon.Id, W("step.name.dungeon", ("dungeon", dungeon.DisplayName.Text)), Dungeon);
             Enemy? enemy = combat.Areas.SelectedEnemy;
             if (area != null && enemy != null) return new Target(enemy.Id, $"{enemy.DisplayName.Text}  ({area.DisplayName.Text})", area.Id);
         }
@@ -204,7 +192,7 @@ public static class Targets
         finally { Starting = false; }
         Select(action, target);
         if (IsDoing(action, target)) return true;
-        problem = target.Extra == Slayer ? Targets.W("targets.slayer_master_has_no_task", "this slayer master has no task to give right now") : Targets.W("targets.could_not_started_materials_missing", "it could not be started (materials missing?)");
+        problem = target.Extra == Slayer ? Targets.W("targets.slayer_master_has_no_task") : Targets.W("targets.could_not_started_materials_missing");
         return false;
     }
 
@@ -232,7 +220,7 @@ public static class Targets
                 if (other.IsStarted && !running.Contains(other)) running.Insert(at++, other);
         }
         if (IsDoing(action, target)) return true;
-        problem = target.Extra == Slayer ? Targets.W("targets.slayer_master_has_no_task", "this slayer master has no task to give right now") : Targets.W("targets.could_not_started_materials_missing", "it could not be started (materials missing?)");
+        problem = target.Extra == Slayer ? Targets.W("targets.slayer_master_has_no_task") : Targets.W("targets.could_not_started_materials_missing");
         return false;
     }
 
@@ -506,8 +494,8 @@ public static class Targets
     /// <summary>The game's own requirement check for a target; nothing is started here.</summary>
     static bool Allowed(ActionComponent action, Target target, out string problem, bool materials = true)
     {
-        string locked = W("targets.requirements_not_met", "its requirements are not met yet");
-        problem = Targets.W("targets.no_longer_exists_game", "it no longer exists in the game");
+        string locked = W("targets.requirements_not_met");
+        problem = Targets.W("targets.no_longer_exists_game");
 
         // Two skills need a choice the player makes on the skill's own page; the queue does not make it for them.
         if (action is HuntingActionComponent hunting)
@@ -520,7 +508,7 @@ public static class Targets
             if (!HuntingActionComponent.AreAnimalRequirementsMet(animal)) { problem = locked; return false; }
             // A trap is needed unless the animal is hunted without one; the queue picks one the bank holds itself.
             problem = materials && !animal.TraplessEnabled && HeldTrap(hunting, animal) == null
-                ? Targets.W("targets.no_trap_bank_needs", "no trap for it in the bank (it needs {trapNames})", ("trapNames", TrapNames(animal))) : "";
+                ? Targets.W("targets.no_trap_bank_needs", ("trapNames", TrapNames(animal))) : "";
             return problem == "";
         }
         if (action is CombatActionComponent && target.Extra == Slayer)
@@ -529,9 +517,9 @@ public static class Targets
             if (master == null) return false;
             Enemy? task = master.CurrentTask;
             CombatArea? taskArea = task == null ? null : master.GetCurrentTaskArea(task);
-            problem = !master.Data.UnlockRequirements.AreMet ? Targets.W("targets.slayer_master_not_unlocked_yet", "this slayer master is not unlocked yet")
-                : taskArea != null && (!taskArea.UnlockRequirements.AreMet || taskArea.DisplayRequirements is { AreMet: false }) ? Targets.W("targets.task_monster_area_not_unlocked", "the task monster's area ({area}) is not unlocked yet", ("area", taskArea.DisplayName.Text))
-                : task != null && (!task.Requirements.AreMet || task.DisplayRequirements is { AreMet: false }) ? Targets.W("targets.task_monster_cannot_fought_yet", "the task monster ({monster}) cannot be fought yet", ("monster", task.DisplayName.Text)) : "";
+            problem = !master.Data.UnlockRequirements.AreMet ? Targets.W("targets.slayer_master_not_unlocked_yet")
+                : taskArea != null && (!taskArea.UnlockRequirements.AreMet || taskArea.DisplayRequirements is { AreMet: false }) ? Targets.W("targets.task_monster_area_not_unlocked", ("area", taskArea.DisplayName.Text))
+                : task != null && (!task.Requirements.AreMet || task.DisplayRequirements is { AreMet: false }) ? Targets.W("targets.task_monster_cannot_fought_yet", ("monster", task.DisplayName.Text)) : "";
             return problem == "";
         }
         if (action is AgilityActionComponent agility)
@@ -540,7 +528,7 @@ public static class Targets
             if (course == null) return false;
             if (!Gates(out problem, new[] { course.Course.Requirements, course.Course.Location?.Requirements },
                     new[] { course.Course.DisplayRequirements, course.Course.Location?.DisplayRequirements })) return false;
-            problem = course.SelectedPath == null ? Targets.W("targets.choose_path_agility_page_first", "choose a path for it on the Agility page first") : "";
+            problem = course.SelectedPath == null ? Targets.W("targets.choose_path_agility_page_first") : "";
             return problem == "";
         }
 
@@ -605,7 +593,7 @@ public static class Targets
         foreach (ConditionGroup? needs in requirements)
             if (needs != null && !needs.AreMet) { problem = Missing(needs); return false; }
         foreach (ConditionGroup? shown in display)
-            if (shown != null && !shown.AreMet) { problem = W("targets.not_shown_yet", "the game does not show it yet"); return false; }
+            if (shown != null && !shown.AreMet) { problem = W("targets.not_shown_yet"); return false; }
         problem = "";
         return true;
     }
@@ -618,21 +606,21 @@ public static class Targets
     static bool RecipeAllowed<TRecipe, TActive>(CraftingActionComponent<TRecipe, TActive> c, string id, HerblorePotionGroup? group, out string problem)
         where TRecipe : class, ICraftingRecipe, INamespacedDataClass<TRecipe> where TActive : class, IActiveCraftingRecipe
     {
-        problem = W("targets.no_longer_exists_game", "it no longer exists in the game");
+        problem = W("targets.no_longer_exists_game");
         var pair = c.ActiveRecipes.FirstOrDefault(r => r.Key.Id == id);
         if (pair.Key == null) return false;
         RecipeCategory? category = (pair.Key as ICategorizedRecipe<RecipeCategory>)?.Category;
         if (!Gates(out problem, new[] { pair.Key.Requirements, category?.Requirements, group?.Requirements },
                 new[] { pair.Key.DisplayRequirements, category?.DisplayRequirements, group?.DisplayRequirements })) return false;
         if (c.AreRecipeRequirementsMet(pair.Value)) return true;
-        problem = W("targets.requirements_not_met", "its requirements are not met yet");
+        problem = W("targets.requirements_not_met");
         return false;
     }
 
     /// <summary>A monster or dungeon: its area's gates, then the monster's (0.21.0: what the game does not show counts too).</summary>
     static bool CombatAllowed(CombatEntity combat, Target target, out string problem)
     {
-        problem = W("targets.no_longer_exists_game", "it no longer exists in the game");
+        problem = W("targets.no_longer_exists_game");
         BaseCombatArea? area = CombatArea(combat, target);
         if (area == null) return false;
         Enemy? enemy = area is CombatArea normal ? normal.Enemies.FirstOrDefault(e => e.Id == target.Id) : null;
@@ -644,7 +632,7 @@ public static class Targets
     /// Conditions marked IsOr belong with the one before them, as in the game's ConditionGroup; a met group is left out.</summary>
     public static string Missing(ConditionGroup needs)
     {
-        string locked = W("targets.requirements_not_met", "its requirements are not met yet");
+        string locked = W("targets.requirements_not_met");
         var parts = new List<string>();
         try
         {
@@ -657,11 +645,11 @@ public static class Targets
                 i = end;
                 if (group.Any(c => c.IsMet)) continue;
                 var words = group.Select(Words).Where(w => w != "").Distinct().ToList();
-                if (words.Count > 0 && !parts.Contains(string.Join(Targets.W("targets.or", " or "), words))) parts.Add(string.Join(Targets.W("targets.or", " or "), words));
+                if (words.Count > 0 && !parts.Contains(string.Join(Targets.W("targets.or"), words))) parts.Add(string.Join(Targets.W("targets.or"), words));
             }
         }
         catch (Exception) { return locked; }
-        return parts.Count == 0 ? locked : Targets.W("targets.needs", "needs {what}", ("what", string.Join(", ", parts)));
+        return parts.Count == 0 ? locked : Targets.W("targets.needs", ("what", string.Join(", ", parts)));
     }
 
     /// <summary>A condition's description without the game's markup ([b], [color], icons).</summary>
@@ -760,7 +748,7 @@ public static class Targets
     }
 
     static string TrapNames(ActiveHuntingAnimal animal) =>
-        animal.CompatibleTraps.Count == 0 ? Targets.W("targets.trap", "a trap") : string.Join(Targets.W("targets.or", " or "), animal.CompatibleTraps.Select(t => t.DisplayName.GetPluralText(1)));
+        animal.CompatibleTraps.Count == 0 ? Targets.W("targets.trap") : string.Join(Targets.W("targets.or"), animal.CompatibleTraps.Select(t => t.DisplayName.GetPluralText(1)));
 
     static ActiveHuntingAnimal? Animal(HuntingActionComponent hunting, string id) =>
         hunting.Locations.Values.SelectMany(l => l.Animals).FirstOrDefault(a => a.Animal.Id == id);

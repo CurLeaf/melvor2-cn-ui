@@ -29,7 +29,7 @@ public class SaveBackupMod : IMod
         }
         catch (Exception e)
         {
-            ctx.Log(Lang.F("The backup failed: {0}", e.Message));
+            ctx.Log($"备份失败：{e.Message}");
         }
     }
 
@@ -40,7 +40,7 @@ public class SaveBackupMod : IMod
         List<string> saves = Directory.EnumerateFiles(userDir, "*.sav", SearchOption.AllDirectories)
             .Where(p => !Path.GetRelativePath(userDir, p).Split(Path.DirectorySeparatorChar).Any(part => part is FolderName or "save_backups"))
             .ToList();
-        if (saves.Count == 0) return Lang.T("There are no saves to back up.");
+        if (saves.Count == 0) return "没有可备份的存档。";
 
         List<string> existing = Directory.Exists(root)
             ? Directory.GetDirectories(root).OrderBy(d => d, StringComparer.Ordinal).ToList()
@@ -49,7 +49,7 @@ public class SaveBackupMod : IMod
         if (existing.Count > 0 && SameAs(existing[^1], userDir, saves))
         {
             LastBackupDir = existing[^1];
-            return Lang.F("The saves have not changed since the last backup ({0}).", Path.GetFileName(existing[^1]));
+            return $"自上次备份（{Path.GetFileName(existing[^1])}）以来存档没有变化。";
         }
 
         string dest = Path.Combine(root, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
@@ -65,7 +65,7 @@ public class SaveBackupMod : IMod
         foreach (string old in existing.Take(Math.Max(0, existing.Count - Keep)))
             Directory.Delete(old, recursive: true);
 
-        return Lang.F("{0} save file(s) backed up to {1}", saves.Count, dest);
+        return $"已备份 {saves.Count} 个存档文件到 {dest}";
     }
 
     /// <summary>True if the backup already holds every save with the same size and modification time.</summary>

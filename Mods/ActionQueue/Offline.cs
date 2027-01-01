@@ -64,7 +64,7 @@ static class Offline
         {
             s_beat = null;
             s_guard = null;
-            Queue.Log?.Invoke(Lang.F("log.offline_unavailable", "Offline progress for the queue is not available: {why}", ("why", e.Message)));
+            Queue.Log?.Invoke(Lang.F("log.offline_unavailable", ("why", e.Message)));
         }
     }
 
@@ -80,7 +80,7 @@ static class Offline
         s_pending = 0;
         Seconds += seconds;
         try { Queue.OfflineTick(game, seconds); }
-        catch (Exception e) { Queue.Log?.Invoke(Lang.F("log.offline_failed", "The queue failed during offline progress: {why}", ("why", e.Message))); }
+        catch (Exception e) { Queue.Log?.Invoke(Lang.F("log.offline_failed", ("why", e.Message))); }
     }
 
     static double s_pending;
@@ -145,7 +145,7 @@ static class Offline
         catch (Exception e)
         {
             s_musicFailed = true;
-            Queue.Log?.Invoke(Lang.F("log.offline_music_hold_failed", "Fights wait for the game to be open (the fight's music could not be held offline): {why}", ("why", e.Message)));
+            Queue.Log?.Invoke(Lang.F("log.offline_music_hold_failed", ("why", e.Message)));
         }
     }
 
@@ -158,7 +158,7 @@ static class Offline
             for (; s_musicTaken > 0; s_musicTaken--) s_fight.StateChanged += s_music;
             if (setMusic) AudioManager.SetPlaylist(s_fight.State == CombatActionState.Idle ? "NonCombat" : "Combat");
         }
-        catch (Exception e) { Queue.Log?.Invoke(Lang.F("log.offline_music_restore_failed", "The fight's music could not be given back: {why}", ("why", e.Message))); }
+        catch (Exception e) { Queue.Log?.Invoke(Lang.F("log.offline_music_restore_failed", ("why", e.Message))); }
     }
 
     /// <summary>The heartbeat (last in the list): the queue's turn.</summary>

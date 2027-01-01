@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text.Json;
+using ActionQueue;
 using GamesByMalcs.Melvor2;
 using GamesByMalcs.Melvor2.Entities;
 using GamesByMalcs.Melvor2.Entities.Combat;
@@ -67,9 +68,7 @@ public class PhoneMod : IMod
     {
         Instance = this;
         _ctx = ctx;
-        Zh.Dir = ctx.Directory;
-        Zh.Load();
-        ApplyLanguage();
+        Targets.Say = Zh.SayTargets;
         Server.Log = ctx.Log;
         Server.Page = Page.Html;
         Relay = new RelayLink(Server, ctx.Log);
@@ -88,14 +87,6 @@ public class PhoneMod : IMod
             if (StartServer(address)) ctx.Log(Zh.F("The phone screen is on ({0}).", address));
         }
         ctx.Log(Zh.F("Ready. Press {0} (or the Phone button) to start the phone screen.", _key.Spoken));
-    }
-
-    /// <summary>Gives the page and the window the fixed Simplified Chinese language code.</summary>
-    public void ApplyLanguage()
-    {
-        Server.Page = Page.Html;
-        Server.Language = Zh.Pick;
-        Window?.RefreshLanguage();
     }
 
     public void SaveSettings()

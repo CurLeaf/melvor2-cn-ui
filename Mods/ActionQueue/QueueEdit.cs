@@ -69,7 +69,7 @@ public static partial class Queue
         bool lanesBefore = Steps.Select(LaneOf).Distinct().Count() > 1;
         Steps.RemoveAll(set.Contains);
         if (Steps.Count > 0) LanesLeft(lanesBefore);
-        if (Steps.Count == 0) Finish(Lang.T("queue.queue_empty", "The queue is empty."));
+        if (Steps.Count == 0) Finish(Lang.T("queue.queue_empty"));
         else SetIndex();
         Save();
         RaiseChanged();
@@ -110,9 +110,9 @@ public static partial class Queue
     public static bool SaveSelected(string? name, IReadOnlyCollection<Step> steps, out string message)
     {
         name = Share.CleanName(name);
-        if (name == "") { message = Lang.T("queue.type_name_queue_first", "Type a name for the queue first."); return false; }
+        if (name == "") { message = Lang.T("queue.type_name_queue_first"); return false; }
         List<Step> chosen = Steps.Where(steps.Contains).ToList();
-        if (chosen.Count == 0) { message = Lang.T("queue.select_steps_to_save", "Select the steps to save in the list first."); return false; }
+        if (chosen.Count == 0) { message = Lang.T("queue.select_steps_to_save"); return false; }
         List<int> lanes = chosen.Select(LaneOf).Distinct().ToList();
         List<Step> copies = chosen.Select(Copy).ToList();
         var preset = new Preset();
@@ -132,8 +132,8 @@ public static partial class Queue
         s_emptyVisited.Clear();
         Save();
         message = existing != null
-            ? Lang.P("queue.saved_selected_over", copies.Count, "Saved the selected step over '{name}'.", "Saved the {count} selected steps over '{name}'.", ("name", Shown(existing)))
-            : Lang.P("queue.saved_selected_as", copies.Count, "Saved the selected step as '{name}'.", "Saved the {count} selected steps as '{name}'.", ("name", Shown(name)));
+            ? Lang.P("queue.saved_selected_over", copies.Count, ("name", Shown(existing)))
+            : Lang.P("queue.saved_selected_as", copies.Count, ("name", Shown(name)));
         RaiseChanged();
         return true;
     }
@@ -164,7 +164,7 @@ public static partial class Queue
                     items.Add(m.Product);
                 }
             }
-            catch (Exception e) { Log(Lang.F("log.estimates_read_failed", "estimates: the recipes could not be read: {why}", ("why", e.Message))); }
+            catch (Exception e) { Log(Lang.F("log.estimates_read_failed", ("why", e.Message))); }
             s_makers = index;
             s_makes = makes;
         }
@@ -238,12 +238,12 @@ public static partial class Queue
     public static string Short(double seconds)
     {
         double s = Math.Max(0, seconds);
-        if (s < 59.5) return Lang.F("window.short_s", "{s:0}s", ("s", Math.Max(1, Math.Round(s))));
-        if (s < 5370) return Lang.F("window.short_m", "{m:0}m", ("m", Math.Round(s / 60)));
-        if (s < 172800) { double h = Math.Floor(s / 3600), m = Math.Round((s - h * 3600) / 60); if (m >= 60) { h++; m = 0; } return Lang.F("window.short_hm", "{h:0}h {m:0}m", ("h", h), ("m", m)); }
+        if (s < 59.5) return Lang.F("window.short_s", ("s", Math.Max(1, Math.Round(s))));
+        if (s < 5370) return Lang.F("window.short_m", ("m", Math.Round(s / 60)));
+        if (s < 172800) { double h = Math.Floor(s / 3600), m = Math.Round((s - h * 3600) / 60); if (m >= 60) { h++; m = 0; } return Lang.F("window.short_hm", ("h", h), ("m", m)); }
         double d = Math.Floor(s / 86400), hours = Math.Round((s - d * 86400) / 3600);
         if (hours >= 24) { d++; hours = 0; }
-        return Lang.F("window.short_dh", "{d:0}d {h:0}h", ("d", d), ("h", hours));
+        return Lang.F("window.short_dh", ("d", d), ("h", hours));
     }
 
     // ---------------------------------------------------------------- will a step find its materials?
@@ -330,7 +330,7 @@ public static partial class Queue
                 double need = n * quantity * (1 - m.Preservation), have = Have(item.Id);
                 // (one batch needs the whole cost however lucky the preservation is)
                 if ((have + 0.5 < need || n >= 1 && have < quantity) && warning == null)
-                    warning = Lang.F("queue.may_run_short", "may run short of {item}: ~{need:N0} needed, ~{have:N0} by then",
+                    warning = Lang.F("queue.may_run_short",
                         ("item", item.DisplayName.GetPluralText(2)), ("need", Math.Max(quantity, Math.Ceiling(need))), ("have", Math.Floor(have)));
                 possible = Math.Min(possible, quantity <= 0 ? n : have / (quantity * (1 - m.Preservation)));
             }

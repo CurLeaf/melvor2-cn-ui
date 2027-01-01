@@ -26,7 +26,6 @@ public class CheatMenuMod : IMod
         Instance = this;
         _ctx = ctx;
         Settings.Dir = ctx.Directory;
-        Lang.Dir = ctx.Directory;
         PickListText.T = Lang.T;
         Engine.Log = ctx.Log;
         Crops.Log = ctx.Log;
@@ -80,33 +79,7 @@ public class CheatMenuMod : IMod
             return;
         }
         Engine.Bind(game);
-        // (the window is fixed to Simplified Chinese; this guard is kept for any old menu built before a rebuild)
-        if (_menu != null && _menu.BuiltIn != Lang.Active) { _menu.Dispose(); _menu = null; }
-        _menu ??= NewMenu();
+        _menu ??= new Menu(_ctx.Tree);
         _menu.Show(game);
-    }
-
-    Menu NewMenu()
-    {
-        var menu = new Menu(_ctx.Tree);
-        menu.LanguageChosen += SetLanguage;
-        return menu;
-    }
-
-    /// <summary>Kept for compatibility: the window always stays in Simplified Chinese.</summary>
-    public void SetLanguage(string code)
-    {
-        Lang.Set(code);
-        if (_menu == null) return;
-        bool open = _menu.Visible;
-        int page = _menu.CurrentPage;
-        _menu.Dispose();
-        _menu = NewMenu();
-        if (open && GameAccess.CurrentGame is { IsSaveLoaded: true } game)
-        {
-            _menu.Show(game);
-            _menu.ShowPage(page);
-        }
-        _ctx.Log($"界面语言固定为简体中文（已忽略语言切换请求：{code}）。");
     }
 }

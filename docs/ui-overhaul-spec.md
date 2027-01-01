@@ -14,6 +14,7 @@
   - 中英文文案同步更新，修正随布局变化的“上方/下方”方位描述；
   - 预览壳支持 `--aq-state=empty|single|list|long|plan|saved`、`--aq-options=open|closed`、`--aq-out=<后缀>`，用于可重复截图验收；`--lang` 参数仍接受但会被忽略（见下条）。
 - 2027-01-01 后续需求：启用的四个模组（PhoneScreen、CheatMenu、ActionQueue、SaveBackup）、Loader 与预览壳的界面固定为简体中文，移除语言下拉与英文示例投影；`Dev/TestHarness` 中依赖多语言切换的旧用例未在 macOS 运行，见本轮交付说明。
+- 2027-01-01 语言清理续：彻底移除多语言遗留实现（语言下拉、游戏语言自动跟随与环境变量覆盖、`Lang.T/F/P` 的英文回退参数、`lang/en.json`、`Dev/lang-extract.py`、`Dev/TestHarness/LangTests.cs`）。固定简体中文；缺失文案显示占位符并记录日志。§1–§4 中引用的 `en.json`、语言下拉、旧 `Lang` 多语言 API 与旧测试属于清理前的历史基线，当前代码已不存在。
 - 已执行的验证（macOS）：
   - `bash scripts/preview-mac.sh --build-only` 通过（Loader、ActionQueue、CheatMenu、PhoneScreen、SaveBackup、Preview）；
   - 从 `main` 生成并目视检查了 `list / empty / single / long / plan / saved / en / open` 截图，命令退出码均为 0；

@@ -115,8 +115,6 @@ static class ZhCn
         // ---- the window
         ["CHEAT MENU"] = "修改器菜单",
         ["Close  (F8)"] = "关闭 (F8)",
-        ["Auto"] = "自动",
-        ["Language"] = "语言",
         ["Bank"] = "仓库",
         ["XP"] = "经验",
         ["Speed"] = "速度",

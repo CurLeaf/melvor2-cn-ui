@@ -87,11 +87,11 @@ $extra = @{
         @{ Path = 'art\items';    Filter = '*.webp'; Count = 58 }
     )
     ActionQueue = @(
-        @{ Path = 'lang'; Filter = '*.json'; Count = 1 }                  # en.json, the English for translators
+        @{ Path = 'lang'; Filter = '*.json'; Count = 1 }                  # zh-CN.json, the fixed Simplified Chinese text
     )
 }
 # files that must never be in a package (a player's own progress and settings, old DLLs, test output)
-$never = 'language.txt', 'elites-progress.json', 'onestyle.json', 'bulksell.json', 'bulksell-auto.json', 'phone.json', 'settings.json', 'hotkeys.json'
+$never = 'elites-progress.json', 'onestyle.json', 'bulksell.json', 'bulksell-auto.json', 'phone.json', 'settings.json', 'hotkeys.json'
 
 [xml]$csproj = Get-Content (Join-Path $proj "$Mod.csproj")
 $version = ($csproj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)

@@ -510,21 +510,13 @@ Press "Saved queues" at the top of the window.
     skipped, and so are steps you have not unlocked yet.
 
 
-LANGUAGES
----------
-The window and the queue's messages can be in another language. A language is a file in the
-mod's "lang" folder, for example mods\ActionQueue\lang\ru.json for Russian. When there is one,
-a list at the top right of the window picks it, and the choice is kept for next time. Names of
-items, skills and monsters, and the game's own requirement texts, stay as the game writes them
-(the game itself is in English for now).
-
-To translate it yourself, copy lang\en.json, name the copy after the language (de.json, ru.json)
-and change the texts; the first lines of en.json say how. Keep every {name} in curly brackets as
-it is, though you can move it in the sentence. A text that has "one" and "other" depends on a
-number: give the forms your language uses (Russian has one, few, many and other). A text you
-leave out, or get wrong, shows in English, so a new version of the mod never breaks an older
-translation. After you edit the file, pick English and then your language again in the list
-to see the change. If you send me the file, it can ship with the mod, with your name in the thanks.
+LANGUAGE
+--------
+The window and the queue's messages are always in Simplified Chinese. The texts live in
+lang\zh-CN.json in the mod folder; there is no language list, no other language pack and no
+English fallback. A missing or malformed text is logged and shown as a neutral placeholder.
+Names of items, skills and monsters, and the game's own requirement texts, stay as the game
+writes them.
 
 
 GOOD TO KNOW

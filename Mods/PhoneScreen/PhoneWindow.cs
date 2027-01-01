@@ -57,9 +57,6 @@ public sealed class PhoneWindow
 
     public void Toggle() { if (Visible) Hide(); else Show(); }
 
-    /// <summary>Rebuilds the window when it is open (kept for the mod after it loads language data).</summary>
-    public void RefreshLanguage() { if (Visible) Build(); }
-
     public void Show()
     {
         _layer.Visible = true;

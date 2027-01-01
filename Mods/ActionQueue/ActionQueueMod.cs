@@ -34,10 +34,9 @@ public class ActionQueueMod : IMod
         Queue.Log = ctx.Log;
         Lang.Dir = ctx.Directory;
         Lang.Load();
-        // the words the pick lists write themselves (the Cheat Menu's files): their English is their id
-        PickListText.T = en => Lang.T("picklist:" + en, en);
+        // the shared pick list's text keys are mapped to this mod's Chinese ids
+        PickListText.T = en => Lang.T("picklist:" + en);
         Targets.Say = Lang.F;
-        Lang.Changed += () => Callable.From(LanguageChanged).CallDeferred();
         ctx.Frame += Tick;
         GameButtons.Watch(ctx.Tree);
         // A character is opened: the game adds its screen, then computes the time it was closed. Bind right here,
@@ -49,12 +48,12 @@ public class ActionQueueMod : IMod
             {
                 if (GameAccess.CurrentGame is { IsSaveLoaded: true } game) { Queue.Bind(game); Offline.Attach(game); }
             }
-            catch (System.Exception e) { ctx.Log(Lang.F("log.ready_early_failed", "Could not get the queue ready early: {why}", ("why", e.Message))); }
+            catch (System.Exception e) { ctx.Log(Lang.F("log.ready_early_failed", ("why", e.Message))); }
         };
         GameButtons.Tell = Flash;
         Key = new WindowKey(ctx, "Action Queue", ToggleWindow, Godot.Key.F6);   // (the loader keeps the key under this title: never translated)
         Key.Changed += () => _window?.KeyChanged();
-        ctx.Log(Lang.F("log.ready", "Ready. Press {key} while a character is open.", ("key", Key.Spoken)));
+        ctx.Log(Lang.F("log.ready", ("key", Key.Spoken)));
     }
 
     void Tick()
@@ -86,29 +85,13 @@ public class ActionQueueMod : IMod
         Key.Poll();
     }
 
-    /// <summary>Another language: the window is built again in its words, on the page it was on; the game's buttons follow.</summary>
-    void LanguageChanged()
-    {
-        Queue.ForgetNote();
-        if (_window == null) { GameButtons.Retext(); return; }
-        bool shown = _window.Visible;
-        int page = _window.Page;
-        _window.Dispose();
-        _window = null;
-        GameButtons.Retext();
-        UpdateChip();
-        if (!shown) return;
-        ToggleWindow();
-        _window?.ShowPage(page);
-    }
-
     public void ToggleWindow()
     {
         if (_window is { Visible: true }) { _window.Hide(); return; }
         Game? game = GameAccess.CurrentGame;
         if (game is not { IsSaveLoaded: true })
         {
-            _ctx.Log(Lang.T("log.open_character_first", "Action Queue: open a character first (the window does not work on the main menu)."));
+            _ctx.Log(Lang.T("log.open_character_first"));
             return;
         }
         _game = game;

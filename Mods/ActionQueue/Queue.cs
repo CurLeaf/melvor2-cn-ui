@@ -216,18 +216,18 @@ public sealed class Step : IGoal
 
     /// <summary>The step's goals in words, and its "only if" after them (0.19.0).</summary>
     [JsonIgnore] public string Goal => If == null ? GoalAlone
-        : Lang.F("goal.only_if", "{goal}, only if {condition}", ("goal", GoalAlone), ("condition", Queue.IfText(If)));
+        : Lang.F("goal.only_if", ("goal", GoalAlone), ("condition", Queue.IfText(If)));
 
-    [JsonIgnore] string GoalAlone => IsSell ? (Amount <= 0 ? Lang.T("goal.sell_all", "sell all of them") : Lang.F("goal.sell_all_but", "sell all but {amount:N0}", ("amount", Amount)))
+    [JsonIgnore] string GoalAlone => IsSell ? (Amount <= 0 ? Lang.T("goal.sell_all") : Lang.F("goal.sell_all_but", ("amount", Amount)))
         : IsSwitch ? GoOnText()
-        : IsFood ? Lang.F("goal.as_food_for", "as the food for {skill}", ("skill", SubjectName != "" ? SubjectName : Extra))
-        : IsBait ? Lang.F("goal.as_bait_for", "as {skill} bait", ("skill", SubjectName != "" ? SubjectName : Extra))
-        : IsToolbelt ? (Subject == ToolbeltOne ? Lang.F("goal.toolbelt_one", "put it in the {skill} toolbelt", ("skill", SubjectName != "" ? SubjectName : Extra))
-                     : Amount <= 0 ? Lang.F("goal.toolbelt_all", "put all of them in the {skill} toolbelt", ("skill", SubjectName != "" ? SubjectName : Extra))
-                     : Lang.F("goal.toolbelt_keep", "put them in the {skill} toolbelt, keep {amount:N0} in the bank", ("skill", SubjectName != "" ? SubjectName : Extra), ("amount", Amount)))
-        : IsEquip ?(TargetId.StartsWith(LoadoutPrefix, StringComparison.Ordinal) ? Lang.T("goal.switch_loadout", "switch to this loadout") : Subject != "stack" ? Lang.T("goal.put_it_on", "put it on")
-                     : Amount <= 0 ? Lang.T("goal.put_all_on", "put all of them on") : Lang.F("goal.put_on_keep", "put them on, keep {amount:N0} in the bank", ("amount", Amount)))
-        : Others.Aggregate(GoalText(Until, Amount, SubjectName, Subject), (text, g) => Lang.F("goal.or", "{goal}, or {second}", ("goal", text), ("second", g.Text)));
+        : IsFood ? Lang.F("goal.as_food_for", ("skill", SubjectName != "" ? SubjectName : Extra))
+        : IsBait ? Lang.F("goal.as_bait_for", ("skill", SubjectName != "" ? SubjectName : Extra))
+        : IsToolbelt ? (Subject == ToolbeltOne ? Lang.F("goal.toolbelt_one", ("skill", SubjectName != "" ? SubjectName : Extra))
+                     : Amount <= 0 ? Lang.F("goal.toolbelt_all", ("skill", SubjectName != "" ? SubjectName : Extra))
+                     : Lang.F("goal.toolbelt_keep", ("skill", SubjectName != "" ? SubjectName : Extra), ("amount", Amount)))
+        : IsEquip ?(TargetId.StartsWith(LoadoutPrefix, StringComparison.Ordinal) ? Lang.T("goal.switch_loadout") : Subject != "stack" ? Lang.T("goal.put_it_on")
+                     : Amount <= 0 ? Lang.T("goal.put_all_on") : Lang.F("goal.put_on_keep", ("amount", Amount)))
+        : Others.Aggregate(GoalText(Until, Amount, SubjectName, Subject), (text, g) => Lang.F("goal.or", ("goal", text), ("second", g.Text)));
 
     /// <summary>A "go to a saved queue" step: and when that queue stops (its own stop, saved with it).</summary>
     string GoOnText()
@@ -235,34 +235,34 @@ public sealed class Step : IGoal
         Preset? preset;
         try { preset = Queue.GetPreset(TargetId); }
         catch (Exception) { preset = null; }   // (the saved queues changed on another thread meanwhile: say it plainly)
-        if (preset?.StopWhen is not { } stop) return Lang.T("goal.go_on_with_it", "and go on with it");
-        return preset.StopAtEnd ? Lang.F("goal.go_on_stops_round", "and go on with it (it stops at the end of a round once {stop})", ("stop", Queue.StopText(stop)))
-            : Lang.F("goal.go_on_stops", "and go on with it (it stops when {stop})", ("stop", Queue.StopText(stop)));
+        if (preset?.StopWhen is not { } stop) return Lang.T("goal.go_on_with_it");
+        return preset.StopAtEnd ? Lang.F("goal.go_on_stops_round", ("stop", Queue.StopText(stop)))
+            : Lang.F("goal.go_on_stops", ("stop", Queue.StopText(stop)));
     }
 
     public static string GoalText(Until until, double amount, string subjectName, string subject = "") => until switch
     {
-        Until.Item => Lang.F("goal.item", "until {amount:N0} {item} in the bank", ("amount", amount), ("item", subjectName)),
-        Until.Made => Lang.F("goal.made", "until {amount:N0} more {item} are made", ("amount", amount), ("item", subjectName)),
-        Until.ItemLeft => amount <= 0 ? Lang.F("goal.item_left_none", "until no {item} is left in the bank", ("item", subjectName))
-            : Lang.F("goal.item_left", "until only {amount:N0} {item} are left in the bank", ("amount", amount), ("item", subjectName)),
-        Until.Level => Lang.F("goal.level", "until {skill} level {amount:0}", ("skill", Techniques.NameFor(subject, subjectName)), ("amount", amount)),
-        Until.Minutes => Lang.P("goal.minutes", amount, "for {count:0.#} minute", "for {count:0.#} minutes"),
-        Until.Times => Lang.P("goal.times", amount, "once", "{count:N0} times"),
-        Until.Spent => Lang.F("goal.spent", "until {amount:N0} {item} are used up", ("amount", amount), ("item", subjectName)),
-        Until.Nodes => Lang.P("goal.nodes", amount, "until {count:N0} {kind} node unlock is earned", "until {count:N0} {kind} node unlocks are earned", ("kind", NodeKind(subject, subjectName))),
-        Until.Event => Lang.P("goal.event", amount, "until {event} is seen", "until {event} is seen {count:N0} times", ("event", subjectName)),
-        Until.Mastery => Lang.F("goal.mastery", "until the mastery task \"{task}\" is complete", ("task", Mastery.NameOf(subject, subjectName))),
-        Until.FoodRunsOut => Lang.T("goal.food_runs_out", "until the food runs out"),
-        Until.ToolRunsOut => Lang.F("goal.tool_runs_out", "until no {item} is left in the toolbelt", ("item", subjectName)),
-        _ => Lang.T("goal.stops_by_itself", "until it stops by itself"),
+        Until.Item => Lang.F("goal.item", ("amount", amount), ("item", subjectName)),
+        Until.Made => Lang.F("goal.made", ("amount", amount), ("item", subjectName)),
+        Until.ItemLeft => amount <= 0 ? Lang.F("goal.item_left_none", ("item", subjectName))
+            : Lang.F("goal.item_left", ("amount", amount), ("item", subjectName)),
+        Until.Level => Lang.F("goal.level", ("skill", Techniques.NameFor(subject, subjectName)), ("amount", amount)),
+        Until.Minutes => Lang.P("goal.minutes", amount),
+        Until.Times => Lang.P("goal.times", amount),
+        Until.Spent => Lang.F("goal.spent", ("amount", amount), ("item", subjectName)),
+        Until.Nodes => Lang.P("goal.nodes", amount, ("kind", NodeKind(subject, subjectName))),
+        Until.Event => Lang.P("goal.event", amount, ("event", subjectName)),
+        Until.Mastery => Lang.F("goal.mastery", ("task", Mastery.NameOf(subject, subjectName))),
+        Until.FoodRunsOut => Lang.T("goal.food_runs_out"),
+        Until.ToolRunsOut => Lang.F("goal.tool_runs_out", ("item", subjectName)),
+        _ => Lang.T("goal.stops_by_itself"),
     };
 
     /// <summary>"minor" / "major" node unlocks in the language in use (the step keeps the English word as its value).</summary>
     public static string NodeKind(string subject, string subjectName) => subject switch
     {
-        "major" => Lang.T("goal.node_kind.major", "major"),
-        "minor" => Lang.T("goal.node_kind.minor", "minor"),
+        "major" => Lang.T("goal.node_kind.major"),
+        "minor" => Lang.T("goal.node_kind.minor"),
         _ => subjectName,
     };
 }
@@ -372,23 +372,22 @@ public static partial class Queue
     public const string AutoName = "Unsaved queue (auto)";
 
     /// <summary>
-    /// A saved queue's name as the window shows it: the queue that keeps unsaved steps is saved under an English name
-    /// (it is a key in queue.json), shown in the language in use.
+    /// A saved queue's name as the window shows it: the queue that keeps unsaved steps is saved under its stable
+    /// id in queue.json and shown with the Chinese name.
     /// </summary>
     public static string Shown(string queueName) =>
-        string.Equals(queueName, AutoName, StringComparison.OrdinalIgnoreCase) ? Lang.T("queue.auto_name", "Unsaved queue (auto)")
-        : string.Equals(queueName, "Shared queue", StringComparison.OrdinalIgnoreCase) ? Lang.T("queue.shared_queue", "Shared queue") : queueName;
+        string.Equals(queueName, AutoName, StringComparison.OrdinalIgnoreCase) ? Lang.T("queue.auto_name")
+        : string.Equals(queueName, "Shared queue", StringComparison.OrdinalIgnoreCase) ? Lang.T("queue.shared_queue") : queueName;
 
     /// <summary>
-    /// A step's name as the window shows it. Sell, equip and "go to" steps keep an English word before the item's name
-    /// in saves and share codes ("Sell: Oak Logs"): that word is shown in the language in use.
+    /// A step's name as the window shows it. Saved steps keep a stable word before the item's name
+    /// in saves and share codes ("Sell: Oak Logs"); the window shows that word in Chinese.
     /// </summary>
     public static string Shown(Step step) => ShownName(step.Name);
 
-    /// <summary>A target's or step's saved English words ("Sell: ", "Dungeon: ", "Slayer tasks of ...") in the language in use.</summary>
+    /// <summary>A target's or step's saved words ("Sell: ", "Dungeon: ", "Slayer tasks of ...") shown in Chinese.</summary>
     public static string ShownName(string name)
     {
-        if (Lang.IsEnglish) return name;
         // a fight step's name starts with the skill ("Combat: Dungeon: Chicken Coop")
         int colon = name.IndexOf(": ", StringComparison.Ordinal);
         if (colon > 0 && Shown1(name[(colon + 2)..]) is { } rest && !name.StartsWith("Sell: ", StringComparison.Ordinal)
@@ -400,13 +399,13 @@ public static partial class Queue
     static string? Shown1(string name)
     {
         string? After(string english) => name.StartsWith(english, StringComparison.Ordinal) ? name[english.Length..] : null;
-        if (After("Sell: ") is { } sell) return Lang.F("step.name.sell", "Sell: {item}", ("item", sell));
-        if (After("Equip: ") is { } equip) return Lang.F("step.name.equip", "Equip: {item}", ("item", equip));
-        if (After("Loadout: ") is { } loadout) return Lang.F("step.name.loadout", "Loadout: {loadout}", ("loadout", loadout));
-        if (After("Go to saved queue: ") is { } go) return Lang.F("step.name.go_to", "Go to saved queue: {queue}", ("queue", go));
-        if (After("Dungeon: ") is { } dungeon) return Lang.F("step.name.dungeon", "Dungeon: {dungeon}", ("dungeon", dungeon));
+        if (After("Sell: ") is { } sell) return Lang.F("step.name.sell", ("item", sell));
+        if (After("Equip: ") is { } equip) return Lang.F("step.name.equip", ("item", equip));
+        if (After("Loadout: ") is { } loadout) return Lang.F("step.name.loadout", ("loadout", loadout));
+        if (After("Go to saved queue: ") is { } go) return Lang.F("step.name.go_to", ("queue", go));
+        if (After("Dungeon: ") is { } dungeon) return Lang.F("step.name.dungeon", ("dungeon", dungeon));
         var slayer = System.Text.RegularExpressions.Regex.Match(name, @"^Slayer tasks of (.+)  \(follows the task\)$");
-        if (slayer.Success) return Lang.F("step.name.slayer", "Slayer tasks of {master}  (follows the task)", ("master", slayer.Groups[1].Value));
+        if (slayer.Success) return Lang.F("step.name.slayer", ("master", slayer.Groups[1].Value));
         return null;
     }
 
@@ -437,7 +436,7 @@ public static partial class Queue
     }
 
     /// <summary>Why an item step cannot find its item: a rare drop that is gone was sold (or otherwise lost).</summary>
-    static string NoItem(string id) => Rares.IsDropId(id) ? Lang.T("queue.skipped_rare_item_no_longer", "skipped: this rare item is no longer owned") : Lang.T("queue.skipped_item_not_game", "skipped: this item is not in the game");
+    static string NoItem(string id) => Rares.IsDropId(id) ? Lang.T("queue.skipped_rare_item_no_longer") : Lang.T("queue.skipped_item_not_game");
 
     static bool s_ranThisRound;
     /// <summary>
@@ -558,12 +557,12 @@ public static partial class Queue
     /// <summary>A step's "only if" in words ("Mining is level 85+", "the bank holds fewer than 250 Dragonite Ore").</summary>
     public static string IfText(Goal g) => g.Until switch
     {
-        Until.Level => Lang.F("if.level", "{skill} is level {amount:0}+", ("skill", Techniques.NameFor(g.Subject, g.SubjectName)), ("amount", g.Amount)),
-        Until.LevelBelow => Lang.F("if.level_below", "{skill} is below level {amount:0}", ("skill", Techniques.NameFor(g.Subject, g.SubjectName)), ("amount", g.Amount)),
-        Until.ItemBelow => Lang.F("if.item_below", "the bank holds fewer than {amount:N0} {item}", ("amount", g.Amount), ("item", g.SubjectName)),
-        Until.ItemFewer => Lang.F("if.item_fewer", "the bank holds fewer {item} than {other}", ("item", g.SubjectName), ("other", g.ThanName ?? "")),
-        Until.ItemAsMany => Lang.F("if.item_as_many", "the bank holds at least as many {item} as {other}", ("item", g.SubjectName), ("other", g.ThanName ?? "")),
-        _ => Lang.F("if.item", "the bank holds {amount:N0}+ {item}", ("amount", g.Amount), ("item", g.SubjectName)),
+        Until.Level => Lang.F("if.level", ("skill", Techniques.NameFor(g.Subject, g.SubjectName)), ("amount", g.Amount)),
+        Until.LevelBelow => Lang.F("if.level_below", ("skill", Techniques.NameFor(g.Subject, g.SubjectName)), ("amount", g.Amount)),
+        Until.ItemBelow => Lang.F("if.item_below", ("amount", g.Amount), ("item", g.SubjectName)),
+        Until.ItemFewer => Lang.F("if.item_fewer", ("item", g.SubjectName), ("other", g.ThanName ?? "")),
+        Until.ItemAsMany => Lang.F("if.item_as_many", ("item", g.SubjectName), ("other", g.ThanName ?? "")),
+        _ => Lang.F("if.item", ("amount", g.Amount), ("item", g.SubjectName)),
     };
 
     /// <summary>
@@ -576,10 +575,10 @@ public static partial class Queue
     /// <summary>What the queue's stop waits for, in words ("you have 1 Bandit Gloves in the bank").</summary>
     public static string StopText(Goal g) => g.Until switch
     {
-        Until.Item => Lang.F("queue.you_have_bank", "you have {amount:N0} {subjectName} in the bank", ("amount", g.Amount), ("subjectName", g.SubjectName)),
-        Until.Level => Lang.F("queue.reaches_level", "{subjectName} reaches level {amount:0}", ("subjectName", Techniques.NameFor(g.Subject, g.SubjectName)), ("amount", g.Amount)),
-        Until.ItemLeft => g.Amount <= 0 ? Lang.F("queue.no_left_bank", "no {subjectName} is left in the bank", ("subjectName", g.SubjectName)) : Lang.F("queue.only_left_bank", "only {amount:N0} {subjectName} are left in the bank", ("amount", g.Amount), ("subjectName", g.SubjectName)),
-        Until.Mastery => Lang.F("queue.mastery_task_complete", "the mastery task \"{task}\" is complete", ("task", Mastery.NameOf(g.Subject, g.SubjectName))),
+        Until.Item => Lang.F("queue.you_have_bank", ("amount", g.Amount), ("subjectName", g.SubjectName)),
+        Until.Level => Lang.F("queue.reaches_level", ("subjectName", Techniques.NameFor(g.Subject, g.SubjectName)), ("amount", g.Amount)),
+        Until.ItemLeft => g.Amount <= 0 ? Lang.F("queue.no_left_bank", ("subjectName", g.SubjectName)) : Lang.F("queue.only_left_bank", ("amount", g.Amount), ("subjectName", g.SubjectName)),
+        Until.Mastery => Lang.F("queue.mastery_task_complete", ("task", Mastery.NameOf(g.Subject, g.SubjectName))),
         _ => g.Text,
     };
 
@@ -655,10 +654,10 @@ public static partial class Queue
         {
             if (s.Run == RunState.Running && Targets.Find(game, s.Entity) is { } action && StepDoing(action, s))
             {
-                if (HandsOff(action)) { fightLeft = true; Say(s, StepStatus.Stopped, Lang.T("queue.queue_stop_was_reached_fight", "the queue's stop was reached: the fight ends when the game is open")); continue; }
+                if (HandsOff(action)) { fightLeft = true; Say(s, StepStatus.Stopped, Lang.T("queue.queue_stop_was_reached_fight")); continue; }
                 StopAction(action);
             }
-            if (s.Run is RunState.Running or RunState.Waiting) Say(s, StepStatus.Stopped, Lang.T("queue.stopped_queue_stop_was_reached", "stopped: the queue's stop was reached"));
+            if (s.Run is RunState.Running or RunState.Waiting) Say(s, StepStatus.Stopped, Lang.T("queue.stopped_queue_stop_was_reached"));
             s.Run = RunState.Done;
         }
         if (fightLeft)
@@ -668,9 +667,9 @@ public static partial class Queue
             return;
         }
         s_stopPending = false;
-        string stop = StopWhen is { } g ? StopText(g) : Lang.T("queue.stop_was_reached", "its stop was reached");
-        string why = StopAtEnd ? Lang.F("queue.stopped_at_round_end", "The queue stopped at the end of the round: {stop} (the queue's stop).", ("stop", stop))
-            : Lang.F("queue.stopped_by_its_stop", "The queue stopped: {stop} (the queue's stop).", ("stop", stop));
+        string stop = StopWhen is { } g ? StopText(g) : Lang.T("queue.stop_was_reached");
+        string why = StopAtEnd ? Lang.F("queue.stopped_at_round_end", ("stop", stop))
+            : Lang.F("queue.stopped_by_its_stop", ("stop", stop));
         EndRun(game, why);
     }
 
@@ -692,17 +691,17 @@ public static partial class Queue
                 if (Running && string.Equals(Name, then, StringComparison.OrdinalIgnoreCase))
                 {
                     // ("so it stopped" would read oddly right before "going on": whyGoingOn says it without that)
-                    Note = Lang.F("queue.going_with_saved_queue", "{why} Going on with the saved queue '{name}'.", ("why", whyGoingOn ?? why), ("name", Shown(Name)));
+                    Note = Lang.F("queue.going_with_saved_queue", ("why", whyGoingOn ?? why), ("name", Shown(Name)));
                     return;
                 }
                 if (!Running) { RaiseChanged(); return; }   // (SwitchNow ended it: queues that only go to each other)
             }
-            else missing = Lang.F("queue.saved_queue_go_with_no", " The saved queue '{then}' to go on with no longer exists (or is empty).", ("then", then));
+            else missing = Lang.F("queue.saved_queue_go_with_no", ("then", then));
         }
         s_idleOwned = false;   // a real finish: the idle action keeps going, as the player's own from now on
         Finish(why + missing);
         try { IdleAfterEnd(game); }
-        catch (Exception e) { Log(Lang.F("log.idle_start_failed", "The idle action could not be started: {why}", ("why", e.Message))); }
+        catch (Exception e) { Log(Lang.F("log.idle_start_failed", ("why", e.Message))); }
     }
 
     /// <summary>True while the game does what this running step started (a slayer step: also the monster it is still on).</summary>
@@ -729,8 +728,6 @@ public static partial class Queue
     public static int Index { get; private set; }
     /// <summary>The last thing worth telling the player (why it paused, that it finished...).</summary>
     public static string Note { get; private set; } = "";
-    /// <summary>Another language was chosen: the last message, written in the old one, is not shown any more.</summary>
-    internal static void ForgetNote() { Note = ""; RaiseChanged(); }
     public static event Action? Changed;
 
     const string CombatId = "MelvorBase:Combat";
@@ -905,12 +902,12 @@ public static partial class Queue
             fighter.Action.PlayerDied += (_, _) => { if (ReferenceEquals(game, s_game)) s_died = true; };
         CountActions(game);
         try { Mastery.Bind(game); }
-        catch (Exception e) { Log(Lang.F("log.mastery_tasks_unreadable", "Could not read the Mastery Guild tasks: {why}", ("why", e.Message))); }
+        catch (Exception e) { Log(Lang.F("log.mastery_tasks_unreadable", ("why", e.Message))); }
         WatchStops(game);
         s_saveId = ActiveSaveId();
         Targets.PrimeMeta();
         try { Restore(game, saved?.Run); }
-        catch (Exception e) { Log(Lang.F("log.restore_failed", "The queue could not carry on from where it was: {why}", ("why", e.Message))); }
+        catch (Exception e) { Log(Lang.F("log.restore_failed", ("why", e.Message))); }
         if (!s_savesWatched)
         {
             s_savesWatched = true;
@@ -1053,7 +1050,7 @@ public static partial class Queue
                 Then = Then == "" ? null : Then, Name = Name, Presets = new Dictionary<string, Preset>(s_presets), SideBySide = SideBySide, Idle = Idle, IdleAlways = IdleAlways, GameCreate = GameCreate, Run = run };
             File.WriteAllText(FilePath, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch (Exception e) { Log(Lang.F("log.save_failed", "The queue could not be saved: {why}", ("why", e.Message))); }
+        catch (Exception e) { Log(Lang.F("log.save_failed", ("why", e.Message))); }
     }
 
     // ---------------------------------------------------------------- editing
@@ -1115,7 +1112,7 @@ public static partial class Queue
         if (index < 0 || index >= Steps.Count) return;
         StopOwn(Steps[index]);
         Steps.RemoveAt(index);
-        if (Steps.Count == 0) Finish(Lang.T("queue.queue_empty", "The queue is empty."));
+        if (Steps.Count == 0) Finish(Lang.T("queue.queue_empty"));
         else if (Running) SetIndex();
         else if (index < Index) Index--;
         Save();
@@ -1156,7 +1153,7 @@ public static partial class Queue
             Trace($"only lane {left[0]} is left, which ran once: start over is off");
         }
         s_onceLanes.RemoveWhere(lane => !left.Contains(lane));   // (a lane with no step left is no longer one that runs once)
-        if (Steps.Count == 0) Finish(Lang.T("queue.queue_empty", "The queue is empty."));
+        if (Steps.Count == 0) Finish(Lang.T("queue.queue_empty"));
         else SetIndex();
         Save();
         RaiseChanged();
@@ -1235,7 +1232,7 @@ public static partial class Queue
         StopAtEnd = false;
         s_stopPending = false;
         Name = "";
-        Finish(Running ? Lang.T("queue.queue_was_emptied_so_what", "The queue was emptied, so what it had started was stopped.") : "");
+        Finish(Running ? Lang.T("queue.queue_was_emptied_so_what") : "");
         Save();
         RaiseChanged();
     }
@@ -1301,18 +1298,18 @@ public static partial class Queue
         Save();
         int number = Steps.Count;
         Trace($"added from the game's page: {Number(step)}");
-        if (wasRunning) { RaiseChanged(); return Lang.F("queue.added_as_step_2", "added as step {number}: {name}, {goal}.", ("number", number), ("name", Shown(step)), ("goal", step.Goal)); }
+        if (wasRunning) { RaiseChanged(); return Lang.F("queue.added_as_step_2", ("number", number), ("name", Shown(step)), ("goal", step.Goal)); }
         if (left)
         {
             RaiseChanged();
-            return ActionQueueMod.Instance?.Key.Label is "" ? Lang.F("queue.added_not_running_menu", "added as step {number}: {name}, {goal}. The queue is not running: press Start in its window (in the Mods menu).", ("number", number), ("name", Shown(step)), ("goal", step.Goal))
-                : Lang.F("queue.added_not_running_key", "added as step {number}: {name}, {goal}. The queue is not running: press Start in its window ({key}).", ("number", number), ("name", Shown(step)), ("goal", step.Goal), ("key", ActionQueueMod.Instance?.Key.Label ?? "F6"));
+            return ActionQueueMod.Instance?.Key.Label is "" ? Lang.F("queue.added_not_running_menu", ("number", number), ("name", Shown(step)), ("goal", step.Goal))
+                : Lang.F("queue.added_not_running_key", ("number", number), ("name", Shown(step)), ("goal", step.Goal), ("key", ActionQueueMod.Instance?.Key.Label ?? "F6"));
         }
         // Nothing else to do: run it now. The finished steps stay finished (they are not done again).
         s_resume = Steps.Count > 1;
         Start();
-        if (!Running) return Lang.F("queue.added_as_step", "added as step {number}: {name}, {goal}. {note}", ("number", number), ("name", Shown(step)), ("goal", step.Goal), ("note", Note));
-        return Lang.F("queue.started_step_add_more_they", "started {name}, {goal} (step {number}). Add more and they follow it.", ("name", Shown(step)), ("goal", step.Goal), ("number", number));
+        if (!Running) return Lang.F("queue.added_as_step", ("number", number), ("name", Shown(step)), ("goal", step.Goal), ("note", Note));
+        return Lang.F("queue.started_step_add_more_they", ("name", Shown(step)), ("goal", step.Goal), ("number", number));
     }
 
     /// <summary>The game is starting up or has just computed offline progress: the idle action waits a few seconds.</summary>
@@ -1477,15 +1474,15 @@ public static partial class Queue
     public static bool SavePreset(string? name, out string message)
     {
         name = Share.CleanName(name);
-        if (name == "") { message = Lang.T("queue.type_name_queue_first", "Type a name for the queue first."); return false; }
-        if (Steps.Count == 0) { message = Lang.T("queue.there_no_steps_save_add", "There are no steps to save. Add some first."); return false; }
+        if (name == "") { message = Lang.T("queue.type_name_queue_first"); return false; }
+        if (Steps.Count == 0) { message = Lang.T("queue.there_no_steps_save_add"); return false; }
         bool replaced = s_presets.ContainsKey(name);
         s_presets[name] = Current();
         s_emptyVisited.Clear();   // (a queue saved again may do something now)
         Name = s_presets.Keys.First(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase));
         Save();
-        message = replaced ? Lang.P("queue.saved_over", Steps.Count, "Saved over '{name}' ({count} step).", "Saved over '{name}' ({count} steps).", ("name", Shown(Name)))
-            : Lang.P("queue.saved_as", Steps.Count, "Saved as '{name}' ({count} step).", "Saved as '{name}' ({count} steps).", ("name", Shown(Name)));
+        message = replaced ? Lang.P("queue.saved_over", Steps.Count, ("name", Shown(Name)))
+            : Lang.P("queue.saved_as", Steps.Count, ("name", Shown(Name)));
         RaiseChanged();
         return true;
     }
@@ -1499,7 +1496,7 @@ public static partial class Queue
     /// <param name="byQueue">The queue itself goes on with this saved queue ("go to a saved queue", "go on with"), not the player.</param>
     static bool LoadPresetCore(string name, out string message, bool byQueue)
     {
-        if (!s_presets.TryGetValue(name, out Preset? preset)) { message = Lang.T("queue.saved_queue_no_longer_exists", "That saved queue no longer exists."); return false; }
+        if (!s_presets.TryGetValue(name, out Preset? preset)) { message = Lang.T("queue.saved_queue_no_longer_exists"); return false; }
         bool wasRunning = Running;
         bool kept = false;
         if (Steps.Count > 0 && (Name == "" || Modified) && !string.Equals(name, AutoName, StringComparison.OrdinalIgnoreCase))
@@ -1524,20 +1521,19 @@ public static partial class Queue
         Running = wasRunning && Steps.Count > 0;
         Note = "";
         Save();
-        message = (Running ? Lang.P("queue.loaded_running", Steps.Count, "Loaded '{name}' ({count} step), and it goes on running from its first step.",
-                                    "Loaded '{name}' ({count} steps), and it goes on running from its first step.", ("name", Shown(Name)))
-                           : Lang.P("queue.loaded", Steps.Count, "Loaded '{name}' ({count} step).", "Loaded '{name}' ({count} steps).", ("name", Shown(Name))))
-            + (kept ? Lang.F("queue.what_was_here_before_kept", " What was here before is kept as '{autoName}'.", ("autoName", Shown(AutoName))) : "");
+        message = (Running ? Lang.P("queue.loaded_running", Steps.Count, ("name", Shown(Name)))
+                           : Lang.P("queue.loaded", Steps.Count, ("name", Shown(Name))))
+            + (kept ? Lang.F("queue.what_was_here_before_kept", ("autoName", Shown(AutoName))) : "");
         RaiseChanged();
         return true;
     }
 
     public static bool DeletePreset(string name, out string message)
     {
-        if (!s_presets.Remove(name)) { message = Lang.T("queue.saved_queue_no_longer_exists", "That saved queue no longer exists."); return false; }
+        if (!s_presets.Remove(name)) { message = Lang.T("queue.saved_queue_no_longer_exists"); return false; }
         if (string.Equals(Name, name, StringComparison.OrdinalIgnoreCase)) Name = "";
         Save();
-        message = Lang.F("queue.deleted_saved_queue_steps_screen", "Deleted the saved queue '{name}'. The steps on screen are untouched.", ("name", name));
+        message = Lang.F("queue.deleted_saved_queue_steps_screen", ("name", name));
         RaiseChanged();
         return true;
     }
@@ -1604,13 +1600,13 @@ public static partial class Queue
                 _ => ItemOf(s_game, kept.Subject) == null,
             };
             stopNote = s_presets[unique].StopAtEnd
-                ? Lang.F("queue.imported_stop_round_end", " Its own stop: the whole queue stops at the end of a round once {stop}", ("stop", StopText(kept)))
-                : Lang.F("queue.imported_stop", " Its own stop: the whole queue stops when {stop}", ("stop", StopText(kept)))
-                + (missing ? Lang.F("queue.your_game_has_no_so", ". Your game has no {subjectName}, so change that stop before you run it.", ("subjectName", kept.SubjectName)) : ".");
+                ? Lang.F("queue.imported_stop_round_end", ("stop", StopText(kept)))
+                : Lang.F("queue.imported_stop", ("stop", StopText(kept)))
+                + (missing ? Lang.F("queue.your_game_has_no_so", ("subjectName", kept.SubjectName)) : ".");
         }
-        message = Lang.P("queue.imported", steps.Count, "Imported '{name}': {count} step", "Imported '{name}': {count} steps", ("name", unique))
-            + (known == steps.Count ? "." : Lang.F("queue.them_things_your_game_does", ", {unknown} of them for things your game does not have (those will be skipped).", ("unknown", steps.Count - known)))
-            + stopNote + Lang.T("queue.select_press_load_use", " Select it and press Load to use it.");
+        message = Lang.P("queue.imported", steps.Count, ("name", unique))
+            + (known == steps.Count ? "." : Lang.F("queue.them_things_your_game_does", ("unknown", steps.Count - known)))
+            + stopNote + Lang.T("queue.select_press_load_use");
         RaiseChanged();
         return true;
     }
@@ -1619,11 +1615,11 @@ public static partial class Queue
 
     public static void Start()
     {
-        if (Steps.Count == 0) { Note = Lang.T("queue.add_step_first", "Add a step first."); RaiseChanged(); return; }
+        if (Steps.Count == 0) { Note = Lang.T("queue.add_step_first"); RaiseChanged(); return; }
         // (A stop looked at when a round is over lets the queue start: it ends after this round.)
         if (s_game != null && !StopAtEnd && StopReached(s_game))
         {
-            Note = Lang.F("queue.nothing_do_already_queue_stop", "Nothing to do: {stopText} already, and that is the queue's stop. Change or remove the stop to run the queue.", ("stopText", StopText(StopWhen!)));
+            Note = Lang.F("queue.nothing_do_already_queue_stop", ("stopText", StopText(StopWhen!)));
             Trace("not started: the queue's stop is already reached");
             RaiseChanged();
             return;
@@ -1694,7 +1690,7 @@ public static partial class Queue
         foreach (Step s in Steps.Where(s => s.Run is RunState.Running or RunState.Waiting
                      || s.Run == RunState.Idle && (s.Ran || s.SecondsBefore > 0 || Goals(s).Any(g => g.CountBefore > 0))))
         {
-            Say(s, StepStatus.Paused, Lang.T("state.paused", "paused"));
+            Say(s, StepStatus.Paused, Lang.T("state.paused"));
             if (s.Ran) KeepCounts(s);   // keep what "make N more" / "N times" has already counted
         }
         // Like the steps' own actions, an idle action that runs keeps running: the player decides from here.
@@ -1726,12 +1722,11 @@ public static partial class Queue
         step.Status = status;
         step.State = text;
         step.Detail = detail;
-        if (text != "" && Lang.IsEnglish && StatusOf(text) != status) StatusMismatches.Enqueue($"step: {status} written as '{text}'");
     }
 
     /// <summary>
-    /// What English state words mean: a snapshot saved before 0.14.0 holds only the words. It is also the check that
-    /// every state the queue writes in English starts with the word of its meaning (<see cref="StatusMismatches"/>).
+    /// What the old English state words mean: a snapshot saved before 0.14.0 holds only those words. New snapshots
+    /// always store <see cref="StepStatus"/> directly.
     /// </summary>
     internal static StepStatus StatusOf(string words)
     {
@@ -1747,23 +1742,10 @@ public static partial class Queue
             : StepStatus.None;
     }
 
-    /// <summary>What the English words of the idle action's state stood for in the window's colours before 0.14.0.</summary>
-    internal static IdleTone ToneOf(string words) =>
-        words.StartsWith("running", StringComparison.Ordinal) ? IdleTone.Good
-        : words.StartsWith("stopped", StringComparison.Ordinal) || words.StartsWith("cannot", StringComparison.Ordinal) ? IdleTone.Bad
-        : IdleTone.Plain;
-
-    /// <summary>
-    /// For tests: states written with a meaning their English words do not carry (it stays empty when every place that
-    /// writes one says what it means). Looked at only while the words are English.
-    /// </summary>
-    public static readonly System.Collections.Concurrent.ConcurrentQueue<string> StatusMismatches = new();
-
     static void IdleSays(string text, IdleTone tone = IdleTone.Plain)
     {
         IdleState = text;
         IdleTone = tone;
-        if (text != "" && Lang.IsEnglish && ToneOf(text) != tone) StatusMismatches.Enqueue($"idle: {tone} written as '{text}'");
     }
 
     static void End(Step step, StepStatus status, string state)
@@ -1790,12 +1772,12 @@ public static partial class Queue
             string before = IdleState;
             bool owned = s_idleOwned, blocked = s_idleBlocked;
             try { KeepIdleOutside(game); }
-            catch (Exception e) { Log(Lang.F("log.idle_failed", "The idle action failed: {why}", ("why", e.Message))); IdleSays(Lang.T("queue.failed_see_log", "failed (see the log)")); }
+            catch (Exception e) { Log(Lang.F("log.idle_failed", ("why", e.Message))); IdleSays(Lang.T("queue.failed_see_log")); }
             Publish();
             if (IdleState != before || owned != s_idleOwned || blocked != s_idleBlocked) RaiseChanged();
             return;
         }
-        if (Steps.Count == 0) { Finish(Lang.T("queue.queue_empty", "The queue is empty.")); RaiseChanged(); return; }
+        if (Steps.Count == 0) { Finish(Lang.T("queue.queue_empty")); RaiseChanged(); return; }
 
         // The queue's own stop ("stop the whole queue when ..."): looked at first, so nothing more is started once it is reached.
         if (StopCheck(game)) return;
@@ -1807,7 +1789,7 @@ public static partial class Queue
             s_died = false;
             s_idleOwned = false;
             s_idleBlocked = true;
-            IdleSays(Lang.T("queue.stopped_your_character_died_starts", "stopped: your character died (it starts again when you start the queue)"), IdleTone.Bad);
+            IdleSays(Lang.T("queue.stopped_your_character_died_starts"), IdleTone.Bad);
             Trace("while idle: the character died, the fight is not started again");
         }
 
@@ -1885,7 +1867,7 @@ public static partial class Queue
             // Going on with another saved queue ends this queue's round: its own stop, looked at when a round is over, comes first.
             if (StopAtEnd && StopReached(game))
             {
-                if (s_switchFrom is { } from) { Say(from, StepStatus.NotTaken, Lang.F("queue.not_taken_queue_stop_was", "not taken: the queue's stop was reached, so it does not go on with '{queue}'", ("queue", to))); from.LastResult = from.State; }
+                if (s_switchFrom is { } from) { Say(from, StepStatus.NotTaken, Lang.F("queue.not_taken_queue_stop_was", ("queue", to))); from.LastResult = from.State; }
                 StopForGood(game);
                 Publish();
                 RaiseChanged();
@@ -1909,15 +1891,15 @@ public static partial class Queue
                 s_workedThisRound = false;
                 foreach (Step s in Steps) { Say(s, StepStatus.None, ""); s.Run = RunState.Idle; s.Ran = false; s.Seconds = s.RetryAt = s.GrewAt = 0; s.Pile = 0; ClearCounts(s); }
             }
-            else if (s_ranThisRound) EndRun(game, Lang.T("queue.queue_has_finished", "The queue has finished."));
-            else EndRun(game, Lang.T("queue.nothing_queue_could_done_so", "Nothing in the queue could be done, so it stopped."), Lang.T("queue.nothing_queue_could_done", "Nothing in the queue could be done."));
+            else if (s_ranThisRound) EndRun(game, Lang.T("queue.queue_has_finished"));
+            else EndRun(game, Lang.T("queue.nothing_queue_could_done_so"), Lang.T("queue.nothing_queue_could_done"));
         }
 
         // 4. Every step that is left waits: the idle action takes a free slot meanwhile (or makes room again).
         if (Running)
         {
             try { KeepIdle(game); }
-            catch (Exception e) { Log("The idle action failed: " + e.Message); IdleSays(Lang.T("queue.failed_see_log", "failed (see the log)")); }
+            catch (Exception e) { Log("The idle action failed: " + e.Message); IdleSays(Lang.T("queue.failed_see_log")); }
         }
         if (Running) SetIndex();
         Publish();
@@ -1929,8 +1911,8 @@ public static partial class Queue
         try { work(); }
         catch (Exception e)
         {
-            Log(Lang.F("log.step_failed", "Step '{name}' failed: {why}", ("name", step.Name), ("why", e.Message)));
-            End(step, StepStatus.Skipped, Lang.T("queue.skipped_error_occurred_see_log", "skipped: an error occurred (see the log)"));
+            Log(Lang.F("log.step_failed", ("name", step.Name), ("why", e.Message)));
+            End(step, StepStatus.Skipped, Lang.T("queue.skipped_error_occurred_see_log"));
         }
     }
 
@@ -2022,16 +2004,16 @@ public static partial class Queue
         if (s_idleBlocked) return IdleState;
         int running = Steps.Count(s => s.Run == RunState.Running);
         if (!Steps.Any(s => s.Run is RunState.Waiting or RunState.Idle) || running >= Lanes) return "";   // the queue is at work
-        if (Steps.Any(s => s.Run == RunState.Running && s.Entity == action.Entity.Id)) return Lang.T("queue.not_now_step_using_skill", "not now: a step is using this skill");
-        if (action.IsStarted && !doing) return Lang.T("queue.not_now_skill_doing_something", "not now: this skill is doing something else");
+        if (Steps.Any(s => s.Run == RunState.Running && s.Entity == action.Entity.Id)) return Lang.T("queue.not_now_step_using_skill");
+        if (action.IsStarted && !doing) return Lang.T("queue.not_now_skill_doing_something");
         HashSet<string> uses = Targets.Ingredients(action, target);
         if (uses.Count > 0)
             foreach (Step step in Steps.Where(s => s.Run != RunState.Done))
                 if (Targets.Find(game, step.Entity) is { } stepAction
                     && Targets.Ingredients(stepAction, new Target(step.TargetId, step.Name, step.Extra)).Overlaps(uses))
-                    return Lang.T("queue.not_now_would_use_up", "not now: it would use up what a step of the queue needs");
+                    return Lang.T("queue.not_now_would_use_up");
         int free = FreeSlots(game) + (s_idleOwned && doing ? 1 : 0);
-        if (free <= 0) return Lang.T("queue.not_now_no_free_slot", "not now: no free slot (switch on a Multitask slot for it)");
+        if (free <= 0) return Lang.T("queue.not_now_no_free_slot");
         return null;
     }
 
@@ -2040,7 +2022,7 @@ public static partial class Queue
     {
         if (Idle == null) { IdleSays(""); return; }
         ActionComponent? action = Targets.Find(game, Idle.Entity);
-        if (action == null) { IdleSays(Lang.T("queue.skill_not_game", "this skill is not in the game")); return; }
+        if (action == null) { IdleSays(Lang.T("queue.skill_not_game")); return; }
         Target target = IdleTarget(Idle);
         bool doing = Targets.IsDoing(action, target);
         StopIdleFightWithoutAmmo(game, action, ref doing);
@@ -2050,7 +2032,7 @@ public static partial class Queue
             if (TakeHandStop(Idle.Entity))
             {
                 s_idleBlocked = true;
-                IdleSays(Lang.T("queue.stopped_by_you_comes_back", "stopped by you; it comes back when you start the queue again"), IdleTone.Bad);
+                IdleSays(Lang.T("queue.stopped_by_you_comes_back"), IdleTone.Bad);
                 Trace($"while idle: {Idle.Name} was stopped with the game's button, it is not started again in this run");
             }
             else if (Targets.Batches(game, action, target) == 0)
@@ -2066,7 +2048,7 @@ public static partial class Queue
                 // Not out of anything: the player stopped it or started something by hand, or the bank is full.
                 // Starting it again would fight them.
                 s_idleBlocked = true;
-                IdleSays(Lang.T("queue.stopped_by_you_bank_full", "stopped (by you, or the bank is full); it comes back when you start the queue again"), IdleTone.Bad);
+                IdleSays(Lang.T("queue.stopped_by_you_bank_full"), IdleTone.Bad);
                 Trace($"while idle: {Idle.Name} was stopped, it is not started again in this run");
             }
         }
@@ -2082,7 +2064,7 @@ public static partial class Queue
             if (!s_idleBlocked) IdleSays(why);
             return;
         }
-        if (doing) { IdleSays(s_idleOwned ? Lang.T("queue.running_now", "running now") : Lang.T("queue.running_now_started_by_you", "running now (started by you)"), IdleTone.Good); return; }
+        if (doing) { IdleSays(s_idleOwned ? Lang.T("queue.running_now") : Lang.T("queue.running_now_started_by_you"), IdleTone.Good); return; }
         TryStartIdle(game, action, target);
     }
 
@@ -2106,7 +2088,7 @@ public static partial class Queue
         StopAction(action);
         s_idleOwned = false;
         doing = false;
-        IdleSays(Lang.F("idle.stopped", "stopped: {why}", ("why", why)), IdleTone.Bad);
+        IdleSays(Lang.F("idle.stopped", ("why", why)), IdleTone.Bad);
         Trace($"while idle: stopped {Idle?.Name} ({why})");
     }
 
@@ -2114,36 +2096,36 @@ public static partial class Queue
     {
         if (s_clock < s_idleRetryAt) return;
         s_idleRetryAt = s_clock + RetrySeconds;
-        if (!Targets.CanStart(action, target, out string problem)) { IdleSays(Lang.F("idle.cannot_start", "cannot start: {why}", ("why", problem)), IdleTone.Bad); return; }
-        if (HandsOff(action)) { IdleSays(Lang.T("queue.waits_game_open_fight", "waits for the game to be open (a fight)")); return; }
+        if (!Targets.CanStart(action, target, out string problem)) { IdleSays(Lang.F("idle.cannot_start", ("why", problem)), IdleTone.Bad); return; }
+        if (HandsOff(action)) { IdleSays(Lang.T("queue.waits_game_open_fight")); return; }
         if (action is CombatActionComponent && CannotAttack(game) is { Length: > 0 } cannot)
         {
-            IdleSays(Lang.F("queue.not_started_starts_once_you", "not started: {cannot} (it starts once you can fight again)", ("cannot", cannot)));
+            IdleSays(Lang.F("queue.not_started_starts_once_you", ("cannot", cannot)));
             return;
         }
         long batches = Targets.Batches(game, action, target);
         if (batches == 0)
         {
             if (!s_idleRanOut) { s_idleRanOut = true; s_idlePile = 0; s_idleGrewAt = s_clock; }
-            IdleSays(Lang.T("queue.waiting_materials_have_run_out", "waiting: its materials have run out"));
+            IdleSays(Lang.T("queue.waiting_materials_have_run_out"));
             return;
         }
         if (s_idleRanOut && batches < PileSize)
         {
             if (batches > s_idlePile) s_idleGrewAt = s_clock;
             s_idlePile = batches;
-            if (s_clock - s_idleGrewAt < SettleSeconds) { IdleSays(Lang.F("queue.waiting_collecting_materials", "waiting: collecting materials ({batches}/{pileSize})", ("batches", batches), ("pileSize", PileSize))); return; }
+            if (s_clock - s_idleGrewAt < SettleSeconds) { IdleSays(Lang.F("queue.waiting_collecting_materials", ("batches", batches), ("pileSize", PileSize))); return; }
         }
         bool others = game.ActionManager.ActiveActions.Count > 0;
         if (!(others ? Targets.StartBeside(game, action, target, out problem) : Targets.Start(game, action, target, out problem)))
         {
-            IdleSays(Lang.F("idle.cannot_start", "cannot start: {why}", ("why", problem)), IdleTone.Bad);
+            IdleSays(Lang.F("idle.cannot_start", ("why", problem)), IdleTone.Bad);
             return;
         }
         s_idleOwned = true;
         s_idleRanOut = false;
         s_idlePile = 0;
-        IdleSays(Lang.T("queue.running_now", "running now"), IdleTone.Good);
+        IdleSays(Lang.T("queue.running_now"), IdleTone.Good);
         Trace($"while idle: started {Idle!.Name}{(others ? " beside what runs" : "")}");
     }
 
@@ -2167,7 +2149,7 @@ public static partial class Queue
             return;
         }
         ActionComponent? action = Targets.Find(game, Idle.Entity);
-        if (action == null) { IdleSays(Lang.T("queue.skill_not_game", "this skill is not in the game")); return; }
+        if (action == null) { IdleSays(Lang.T("queue.skill_not_game")); return; }
         Target target = IdleTarget(Idle);
         bool doing = Targets.IsDoing(action, target);
         StopIdleFightWithoutAmmo(game, action, ref doing);
@@ -2180,14 +2162,14 @@ public static partial class Queue
         {
             s_idleOwned = false;
             s_idleBlocked = true;
-            IdleSays(Lang.T("queue.waiting_you_stopped_action_so", "waiting: you stopped an action, so it starts again after your next action of your own"));
+            IdleSays(Lang.T("queue.waiting_you_stopped_action_so"));
             Trace("idle (queue not running): the player stopped an action, the idle action waits");
         }
         if (died && Idle.Entity == "MelvorBase:Combat")
         {
             s_idleOwned = false;
             s_idleBlocked = true;
-            IdleSays(Lang.T("queue.waiting_your_character_died_starts", "waiting: your character died; it starts again after your next action of your own"));
+            IdleSays(Lang.T("queue.waiting_your_character_died_starts"));
             Trace("idle (queue not running): the character died, the fight is not started again");
         }
         // The player started something new by hand: a block is lifted (the idle action waits for that to end).
@@ -2211,15 +2193,15 @@ public static partial class Queue
             {
                 // Not out of anything and nothing else took its place: the bank is full, or the game stopped it.
                 s_idleBlocked = true;
-                IdleSays(Lang.T("queue.stopped_bank_may_full_starts", "stopped (the bank may be full); it starts again after your next action of your own"), IdleTone.Bad);
+                IdleSays(Lang.T("queue.stopped_bank_may_full_starts"), IdleTone.Bad);
                 Trace($"idle (queue not running): {Idle.Name} stopped, it is not started again for now");
             }
         }
-        if (doing) { IdleSays(s_idleOwned ? Lang.T("queue.running_now", "running now") : Lang.T("queue.running_now_started_by_you", "running now (started by you)"), IdleTone.Good); return; }
+        if (doing) { IdleSays(s_idleOwned ? Lang.T("queue.running_now") : Lang.T("queue.running_now_started_by_you"), IdleTone.Good); return; }
         if (s_idleBlocked) return;
-        if (s_clock < s_idleNotBefore) { IdleSays(Lang.T("queue.starting_moment", "starting in a moment")); return; }
-        if (game.ActionManager.ActiveActions.Count > 0) { IdleSays(Lang.T("queue.waits_until_your_character_does", "waits until your character does nothing")); return; }
-        if (FreeSlots(game) <= 0) { IdleSays(Lang.T("queue.waits_multitask_keeps_place_one", "waits: Multitask keeps the place for one of your actions")); return; }
+        if (s_clock < s_idleNotBefore) { IdleSays(Lang.T("queue.starting_moment")); return; }
+        if (game.ActionManager.ActiveActions.Count > 0) { IdleSays(Lang.T("queue.waits_until_your_character_does")); return; }
+        if (FreeSlots(game) <= 0) { IdleSays(Lang.T("queue.waits_multitask_keeps_place_one")); return; }
         TryStartIdle(game, action, target);
     }
 
@@ -2232,7 +2214,7 @@ public static partial class Queue
         if (action != null && HandsOff(action)) return;   // fights waiting offline: an idle fight is not ended
         s_idleOwned = false;
         if (action != null && Targets.IsDoing(action, IdleTarget(Idle))) StopAction(action);
-        IdleSays(Lang.T("queue.made_room_step", "made room for a step"));
+        IdleSays(Lang.T("queue.made_room_step"));
         Trace($"while idle: stopped {Idle.Name} to make room for {Number(step)}");
     }
 
@@ -2245,22 +2227,22 @@ public static partial class Queue
         Target target = IdleTarget(Idle);
         string Tell(string text) { Note = $"{Note} {text}"; Trace("after the end: " + text); return text; }
         string idle = Idle.Name;
-        if (Targets.IsDoing(action, target)) { Tell(Lang.F("idle.end.goes_on", "{idle} goes on (your idle action).", ("idle", idle))); return; }
+        if (Targets.IsDoing(action, target)) { Tell(Lang.F("idle.end.goes_on", ("idle", idle))); return; }
         if (s_idleBlocked) return;
-        if (action.IsStarted) { Tell(Lang.F("idle.end.skill_busy", "{idle} was not started: that skill is doing something else.", ("idle", idle))); return; }
-        if (FreeSlots(game) <= 0) { Tell(Lang.F("idle.end.no_slot", "{idle} was not started: there is no free slot for it.", ("idle", idle))); return; }
-        if (!Targets.CanStart(action, target, out string problem)) { Tell(Lang.F("idle.end.not_started", "{idle} was not started: {why}.", ("idle", idle), ("why", problem))); return; }
-        if (HandsOff(action)) { Tell(Lang.F("idle.end.game_closed", "{idle} was not started while the game was closed (a fight waits for the game to be open).", ("idle", idle))); return; }
-        if (action is CombatActionComponent && CannotAttack(game) is { Length: > 0 } cannot) { Tell(Lang.F("idle.end.not_started", "{idle} was not started: {why}.", ("idle", idle), ("why", cannot))); return; }
-        if (Targets.Batches(game, action, target) == 0) { Tell(Lang.F("idle.end.no_materials", "{idle} was not started: its materials have run out.", ("idle", idle))); return; }
+        if (action.IsStarted) { Tell(Lang.F("idle.end.skill_busy", ("idle", idle))); return; }
+        if (FreeSlots(game) <= 0) { Tell(Lang.F("idle.end.no_slot", ("idle", idle))); return; }
+        if (!Targets.CanStart(action, target, out string problem)) { Tell(Lang.F("idle.end.not_started", ("idle", idle), ("why", problem))); return; }
+        if (HandsOff(action)) { Tell(Lang.F("idle.end.game_closed", ("idle", idle))); return; }
+        if (action is CombatActionComponent && CannotAttack(game) is { Length: > 0 } cannot) { Tell(Lang.F("idle.end.not_started", ("idle", idle), ("why", cannot))); return; }
+        if (Targets.Batches(game, action, target) == 0) { Tell(Lang.F("idle.end.no_materials", ("idle", idle))); return; }
         bool others = game.ActionManager.ActiveActions.Count > 0;
         if (others ? Targets.StartBeside(game, action, target, out problem) : Targets.Start(game, action, target, out problem))
-            Tell(Lang.F("idle.end.now_doing", "Now doing your idle action: {idle}.", ("idle", idle)));
-        else Tell(Lang.F("idle.end.not_started", "{idle} was not started: {why}.", ("idle", idle), ("why", problem)));
+            Tell(Lang.F("idle.end.now_doing", ("idle", idle)));
+        else Tell(Lang.F("idle.end.not_started", ("idle", idle), ("why", problem)));
     }
 
     static string WaitingText(Step step) =>
-        EarlierAtWork(step) ? Lang.T("queue.waiting_materials_from_earlier_step", "waiting: for materials from an earlier step") : Lang.T("queue.waiting_materials_still_being_gathered", "waiting: for materials (still being gathered)");
+        EarlierAtWork(step) ? Lang.T("queue.waiting_materials_from_earlier_step") : Lang.T("queue.waiting_materials_still_being_gathered");
 
     static void Wait(Step step, string why)
     {
@@ -2281,7 +2263,7 @@ public static partial class Queue
         string condition = IfText(g);
         if (IfMissing(game, g))
         {
-            End(step, StepStatus.NotTaken, Lang.F("queue.not_taken_if_not_game", "not taken: only if {condition}, which is not in this game", ("condition", condition)));
+            End(step, StepStatus.NotTaken, Lang.F("queue.not_taken_if_not_game", ("condition", condition)));
             return false;
         }
         int now = IfNow(game, g), other = IfOther(game, g);
@@ -2291,12 +2273,12 @@ public static partial class Queue
         // (Only for "at least": for "below" and the compared items, which way an earlier step pushes is not plain.)
         if (g.Until is Until.Level or Until.Item && !LaneMode && Steps.TakeWhile(s => s != step).Any(s => s.Run != RunState.Done && CanRaise(game, s, g)))
         {
-            Wait(step, Lang.F("queue.waiting_if_earlier", "waiting: only if {condition} (now {now:N0}); an earlier step may get there", ("condition", condition), ("now", now)));
+            Wait(step, Lang.F("queue.waiting_if_earlier", ("condition", condition), ("now", now)));
             return false;
         }
         End(step, StepStatus.NotTaken, relative
-            ? Lang.F("queue.not_taken_only_if_vs", "not taken: only if {condition} (now {now:N0} vs {other:N0})", ("condition", condition), ("now", now), ("other", other))
-            : Lang.F("queue.not_taken_only_if", "not taken: only if {condition} (now {now:N0})", ("condition", condition), ("now", now)));
+            ? Lang.F("queue.not_taken_only_if_vs", ("condition", condition), ("now", now), ("other", other))
+            : Lang.F("queue.not_taken_only_if", ("condition", condition), ("now", now)));
         return false;
     }
 
@@ -2353,23 +2335,23 @@ public static partial class Queue
         // ended by the queue, the game's music player and its notice would react to it right there. The step waits.
         if (FightsWait && step.Entity == CombatId)
         {
-            if (step.Run != RunState.Waiting) { step.Run = RunState.Waiting; Say(step, StepStatus.Waiting, Lang.T("queue.waits_game_open_fight", "waits for the game to be open (a fight)")); }
+            if (step.Run != RunState.Waiting) { step.Run = RunState.Waiting; Say(step, StepStatus.Waiting, Lang.T("queue.waits_game_open_fight")); }
             return;
         }
         ActionComponent? action = Targets.Find(game, step.Entity);
-        if (action == null) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_skill_not_game", "skipped: this skill is not in the game")); return; }
+        if (action == null) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_skill_not_game")); return; }
         // A fight the player could not take part in (no ammo for the weapon, no runes for the spell) is not started:
         // the character would only stand there while the monster hits. With "start over" on, the fight that ended
         // for that reason is not started again and again either: a round where nothing could start ends the queue.
         if (action is CombatActionComponent && CannotAttack(game) is { Length: > 0 } cannot)
         {
-            End(step, StepStatus.Skipped, Lang.F("state.skipped_because", "skipped: {why}", ("why", cannot)));
+            End(step, StepStatus.Skipped, Lang.F("state.skipped_because", ("why", cannot)));
             return;
         }
         // "Until this mastery task is complete" for a task this game does not have (another version): never reached.
         if (step.Until == Until.Mastery && Mastery.Find(step.Subject) == null)
         {
-            End(step, StepStatus.Skipped, Lang.F("queue.skipped_mastery_task_not_game", "skipped: the mastery task \"{subjectName}\" is not in this game", ("subjectName", step.SubjectName)));
+            End(step, StepStatus.Skipped, Lang.F("queue.skipped_mastery_task_not_game", ("subjectName", step.SubjectName)));
             return;
         }
         if (!step.Ran && step.Run != RunState.Waiting)
@@ -2378,19 +2360,19 @@ public static partial class Queue
         // "Until Climbing technique level 20" for a technique this game does not have (a code from a modded game): never reached (0.18.0).
         if (step.Until == Until.Level && Techniques.Is(step.Subject) && Techniques.Find(game, step.Subject) == null)
         {
-            End(step, StepStatus.Skipped, Lang.F("queue.skipped_technique_not_game", "skipped: the technique \"{subjectName}\" is not in this game", ("subjectName", step.SubjectName)));
+            End(step, StepStatus.Skipped, Lang.F("queue.skipped_technique_not_game", ("subjectName", step.SubjectName)));
             return;
         }
         // "Until the food runs out" for a skill that eats nothing (no food slot): never reached.
         if (step.Until == Until.FoodRunsOut && FoodSlot(game, step.Entity) == null)
         {
-            End(step, StepStatus.Skipped, Lang.F("queue.skipped_has_no_food_run", "skipped: {skill} has no food to run out of", ("skill", action.Entity.DisplayName.Text)));
+            End(step, StepStatus.Skipped, Lang.F("queue.skipped_has_no_food_run", ("skill", action.Entity.DisplayName.Text)));
             return;
         }
         // "Until no X is left in the toolbelt" for an item no toolbelt of this game takes (a code from another version): never reached.
         if (step.Until == Until.ToolRunsOut && ToolbeltOfItem(game, step, step) == null)
         {
-            End(step, StepStatus.Skipped, Lang.F("queue.skipped_not_toolbelt_game", "skipped: {item} do not go in a toolbelt in this game", ("item", step.SubjectName)));
+            End(step, StepStatus.Skipped, Lang.F("queue.skipped_not_toolbelt_game", ("item", step.SubjectName)));
             return;
         }
         if (!step.Ran && step.Run != RunState.Waiting)
@@ -2401,15 +2383,15 @@ public static partial class Queue
             // Not needed: say what was found, so "it never mined" explains itself.
             End(step, StepStatus.Done, already.Until switch
             {
-                Until.Item => Lang.F("queue.done_bank_already_holds_nothing", "done: the bank already holds {owned:N0} {subjectName}, nothing to do", ("owned", Owned(game, already)), ("subjectName", already.SubjectName)),
-                Until.ItemLeft => Lang.F("queue.done_already_only_left_nothing", "done: already only {owned:N0} {subjectName} left, nothing to do", ("owned", Owned(game, already)), ("subjectName", already.SubjectName)),
-                Until.Nodes => Lang.F("queue.done_node_unlocks_already_earned", "done: {nodes:N0} {subjectName} node unlocks are already earned (of {mostNodes:N0}), nothing to do", ("nodes", Nodes(game, step, already)), ("subjectName", already.SubjectName), ("mostNodes", MostNodes(game, step.TargetId, already.Subject == "major"))),
-                Until.Mastery => Lang.T("queue.done_mastery_task_already_complete", "done: that mastery task is already complete, nothing to do"),
+                Until.Item => Lang.F("queue.done_bank_already_holds_nothing", ("owned", Owned(game, already)), ("subjectName", already.SubjectName)),
+                Until.ItemLeft => Lang.F("queue.done_already_only_left_nothing", ("owned", Owned(game, already)), ("subjectName", already.SubjectName)),
+                Until.Nodes => Lang.F("queue.done_node_unlocks_already_earned", ("nodes", Nodes(game, step, already)), ("subjectName", already.SubjectName), ("mostNodes", MostNodes(game, step.TargetId, already.Subject == "major"))),
+                Until.Mastery => Lang.T("queue.done_mastery_task_already_complete"),
                 Until.FoodRunsOut => FoodSlot(game, step.Entity)?.SelectedFood?.Item is { } food
-                    ? Lang.F("queue.done_no_left_bank_food", "done: no {food} left in the bank (its food), nothing to do", ("food", food.DisplayName.GetPluralText(2)))
-                    : Lang.T("queue.done_no_food_selected_nothing", "done: no food is selected for it, nothing to do"),
-                Until.ToolRunsOut => Lang.F("queue.done_none_toolbelt_nothing", "done: no {item} is in the toolbelt, nothing to do", ("item", already.SubjectName)),
-                _ => Lang.F("queue.done_already_level_nothing_do", "done: {subjectName} is already level {level}, nothing to do", ("subjectName", Techniques.NameFor(already.Subject, already.SubjectName)), ("level", Level(game, already))),
+                    ? Lang.F("queue.done_no_left_bank_food", ("food", food.DisplayName.GetPluralText(2)))
+                    : Lang.T("queue.done_no_food_selected_nothing"),
+                Until.ToolRunsOut => Lang.F("queue.done_none_toolbelt_nothing", ("item", already.SubjectName)),
+                _ => Lang.F("queue.done_already_level_nothing_do", ("subjectName", Techniques.NameFor(already.Subject, already.SubjectName)), ("level", Level(game, already))),
             });
             return;
         }
@@ -2432,13 +2414,13 @@ public static partial class Queue
         if (earlier)
         {
             // An earlier step, or something running beside, may yet provide what this one lacks: wait instead of giving up.
-            if (!Targets.CanStart(action, target, out problem)) { Wait(step, Lang.F("state.waiting_because", "waiting: {why}", ("why", problem))); return; }
+            if (!Targets.CanStart(action, target, out problem)) { Wait(step, Lang.F("state.waiting_because", ("why", problem))); return; }
             long batches = Targets.Batches(game, action, target);
             if (batches > step.Pile) step.GrewAt = s_clock;
             step.Pile = batches;
             if (batches == 0) { Wait(step, WaitingText(step)); return; }
             // Starting for every single fish would have the game report "action stopped" each time: work in piles.
-            if (batches < PileSize && s_clock - step.GrewAt < SettleSeconds) { Wait(step, Lang.F("queue.waiting_collecting_materials", "waiting: collecting materials ({batches}/{pileSize})", ("batches", batches), ("pileSize", PileSize))); return; }
+            if (batches < PileSize && s_clock - step.GrewAt < SettleSeconds) { Wait(step, Lang.F("queue.waiting_collecting_materials", ("batches", batches), ("pileSize", PileSize))); return; }
         }
 
         bool othersAtWork = Steps.Any(s => s != step && s.Run == RunState.Running);
@@ -2446,7 +2428,7 @@ public static partial class Queue
         // Without a free Multitask slot the step waits until the game is back.
         if (FightKeptOffline(game) && !(Capacity() > 1 && FreeSlots(game) > 0))
         {
-            Wait(step, Lang.T("queue.waits_game_open_fight_running", "waits for the game to be open (a fight is running)"));
+            Wait(step, Lang.T("queue.waits_game_open_fight_running"));
             return;
         }
         // With Multitask's room, what the player keeps running in another skill (a fight beside the queue's smithing)
@@ -2465,9 +2447,9 @@ public static partial class Queue
         bool started = othersAtWork ?Targets.StartBeside(game, action, target, out problem) : Targets.Start(game, action, target, out problem);
         if (!started)
         {
-            if (earlier) Wait(step, Lang.F("state.waiting_because", "waiting: {why}", ("why", problem)));
-            else if (step.Ran) End(step, StepStatus.Done, Lang.T("queue.done_stopped_by_itself", "done (it stopped by itself)"));
-            else End(step, StepStatus.Skipped, Lang.F("state.skipped_because", "skipped: {why}", ("why", problem)));
+            if (earlier) Wait(step, Lang.F("state.waiting_because", ("why", problem)));
+            else if (step.Ran) End(step, StepStatus.Done, Lang.T("queue.done_stopped_by_itself"));
+            else End(step, StepStatus.Skipped, Lang.F("state.skipped_because", ("why", problem)));
             return;
         }
         NowRunning(game, step, action, othersAtWork ? "started beside the others" : "started");
@@ -2485,7 +2467,7 @@ public static partial class Queue
         step.Ran = true;
         step.Run = RunState.Running;
         step.Following = Targets.Current(action)?.Id ?? "";
-        Say(step, StepStatus.Running, Lang.T("state.running", "running"));
+        Say(step, StepStatus.Running, Lang.T("state.running"));
         s_ranThisRound = true;
         s_workedThisRound = true;
         s_laneRan.Add(LaneOf(step));
@@ -2499,19 +2481,19 @@ public static partial class Queue
     /// </summary>
     static void Sell(Game game, Step step)
     {
-        if (EarlierAtWork(step)) { Wait(step, Lang.T("queue.waiting_steps_before_finish", "waiting: for the steps before it to finish")); return; }
+        if (EarlierAtWork(step)) { Wait(step, Lang.T("queue.waiting_steps_before_finish")); return; }
         if (!TakeIf(game, step)) return;   // (0.19.0: only once the steps before it are through)
         string name = step.SubjectName != "" ? step.SubjectName : step.Name;
-        if (Bank(game) is not { } bank) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_item_not_game", "skipped: this item is not in the game")); return; }
+        if (Bank(game) is not { } bank) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_item_not_game")); return; }
         if (ItemOf(game, step.TargetId) is not { } item) { End(step, StepStatus.Skipped, NoItem(step.TargetId)); return; }
         var stacks = bank.Inventory.Stacks.Where(st => st.Item == item && !st.IsPlaceholder && st.Quantity > 0).ToList();
-        if (stacks.Any(st => st.IsLocked)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_locked_your_bank", "skipped: {name} is locked in your bank", ("name", name))); return; }
+        if (stacks.Any(st => st.IsLocked)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_locked_your_bank", ("name", name))); return; }
         long owned = stacks.Sum(st => (long)st.Quantity), keep = (long)Math.Max(0, Math.Floor(step.Amount));
         // A rare drop that was sold stays in the game until it restarts: it is gone all the same.
         if (owned == 0 && Rares.Is(item) && !Rares.Owned(game, item)) { End(step, StepStatus.Skipped, NoItem(step.TargetId)); return; }
-        if (owned <= keep) { End(step, StepStatus.Done, Lang.F("queue.done_nothing_sell_bank_holds", "done: nothing to sell (the bank holds {owned:N0})", ("owned", owned))); return; }
+        if (owned <= keep) { End(step, StepStatus.Done, Lang.F("queue.done_nothing_sell_bank_holds", ("owned", owned))); return; }
         long sold = 0, paid = 0;
-        string currency = Lang.T("sell.currency_gold", "gold");
+        string currency = Lang.T("sell.currency_gold");
         void OnSold(object? _, ItemSoldEventArgs e) { sold += e.Quantity; paid += e.CurrencyGain.Quantity; currency = e.CurrencyGain.Currency.DisplayName.Text; }
         bank.ItemSales.ItemSold += OnSold;
         try
@@ -2522,7 +2504,7 @@ public static partial class Queue
         }
         finally { bank.ItemSales.ItemSold -= OnSold; }
         if (sold > 0) { step.Ran = true; s_ranThisRound = true; s_workedThisRound = true; s_laneRan.Add(LaneOf(step)); }
-        End(step, StepStatus.Done, sold > 0 ? Lang.F("queue.done_sold", "done: sold {sold:N0} for {paid:N0} {currency}", ("sold", sold), ("paid", paid), ("currency", currency)) : Lang.T("queue.done_game_sold_nothing", "done: the game sold nothing"));
+        End(step, StepStatus.Done, sold > 0 ? Lang.F("queue.done_sold", ("sold", sold), ("paid", paid), ("currency", currency)) : Lang.T("queue.done_game_sold_nothing"));
     }
 
     /// <summary>
@@ -2532,7 +2514,7 @@ public static partial class Queue
     /// </summary>
     static void Equip(Game game, Step step)
     {
-        if (EarlierAtWork(step)) { Wait(step, Lang.T("queue.waiting_steps_before_finish", "waiting: for the steps before it to finish")); return; }
+        if (EarlierAtWork(step)) { Wait(step, Lang.T("queue.waiting_steps_before_finish")); return; }
         if (!TakeIf(game, step)) return;   // (0.19.0: before the offline wait, so an unmet one is not taken offline too)
         // The toolbelt (0.17.0) is filled while the game is closed too (see ToolbeltOffline).
         if (step.IsToolbelt && (Targets.OnMainThread || ToolbeltOffline)) { EquipToolbelt(game, step); return; }
@@ -2542,50 +2524,50 @@ public static partial class Queue
         // since 0.16.0; gear changes were never tried there).
         if (!Targets.OnMainThread)
         {
-            string later = step.IsFood ? Lang.T("queue.waits_game_open_food", "waits for the game to be open (food)")
-                : step.IsToolbelt ? Lang.T("queue.waits_game_open_toolbelt", "waits for the game to be open (toolbelt)")
-                : Lang.T("queue.waits_game_open_equipment", "waits for the game to be open (equipment)");
+            string later = step.IsFood ? Lang.T("queue.waits_game_open_food")
+                : step.IsToolbelt ? Lang.T("queue.waits_game_open_toolbelt")
+                : Lang.T("queue.waits_game_open_equipment");
             if (step.State != later) { step.Run = RunState.Waiting; Say(step, StepStatus.Waiting, later); Trace($"{Number(step)}: {later}"); }
             return;
         }
         if (step.IsFood) { EquipFood(game, step); return; }
-        if (!game.Entities.TryGetObjectById(CombatId, out GameEntity? e) || e is not CombatEntity combat) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_game_has_no_equipment", "skipped: this game has no equipment")); return; }
+        if (!game.Entities.TryGetObjectById(CombatId, out GameEntity? e) || e is not CombatEntity combat) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_game_has_no_equipment")); return; }
         if (step.TargetId.StartsWith(Step.LoadoutPrefix, StringComparison.Ordinal))
         {
             string id = step.TargetId[Step.LoadoutPrefix.Length..];
             var loadout = combat.Loadouts.ActiveLoadouts.Values.FirstOrDefault(l => l.Data.Id == id);
-            if (loadout == null) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_loadout_not_game", "skipped: this loadout is not in the game")); return; }
-            if (!loadout.IsUnlocked) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_loadout_locked", "skipped: the loadout '{name}' is locked", ("name", loadout.Name))); return; }
-            if (combat.Loadouts.CurrentLoadout == loadout) { End(step, StepStatus.Done, Lang.F("queue.done_already_use", "done: '{name}' is already in use", ("name", loadout.Name))); return; }
+            if (loadout == null) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_loadout_not_game")); return; }
+            if (!loadout.IsUnlocked) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_loadout_locked", ("name", loadout.Name))); return; }
+            if (combat.Loadouts.CurrentLoadout == loadout) { End(step, StepStatus.Done, Lang.F("queue.done_already_use", ("name", loadout.Name))); return; }
             combat.Loadouts.SwapToLoadout(loadout.Data);
             bool swapped = combat.Loadouts.CurrentLoadout == loadout;
             if (swapped) { step.Ran = true; s_ranThisRound = true; s_laneRan.Add(LaneOf(step)); }
-            if (swapped) End(step, StepStatus.Done, Lang.F("queue.done_switched", "done: switched to '{name}'", ("name", loadout.Name)));
-            else End(step, StepStatus.Skipped, Lang.T("queue.skipped_game_did_not_switch", "skipped: the game did not switch the loadout"));
+            if (swapped) End(step, StepStatus.Done, Lang.F("queue.done_switched", ("name", loadout.Name)));
+            else End(step, StepStatus.Skipped, Lang.T("queue.skipped_game_did_not_switch"));
             return;
         }
         if (ItemOf(game, step.TargetId) is not { } item) { End(step, StepStatus.Skipped, NoItem(step.TargetId)); return; }
         string name = item.DisplayName.GetPluralText(2);
-        if (!item.Capabilities.TryGet<GamesByMalcs.Melvor2.Components.Equipment.EquipmentCapability>(out var equip)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_cannot_equipped", "skipped: {name} cannot be equipped", ("name", name))); return; }
+        if (!item.Capabilities.TryGet<GamesByMalcs.Melvor2.Components.Equipment.EquipmentCapability>(out var equip)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_cannot_equipped", ("name", name))); return; }
         int have = Bank(game)?.Inventory.GetQuantity(item) ?? 0;
         bool stack = equip.CanEquipQuantity;
-        if (!stack && combat.Equipment.IsItemEquipped(item)) { End(step, StepStatus.Done, Lang.F("queue.done_already_equipped", "done: {item} is already equipped", ("item", item.DisplayName.GetPluralText(1)))); return; }
+        if (!stack && combat.Equipment.IsItemEquipped(item)) { End(step, StepStatus.Done, Lang.F("queue.done_already_equipped", ("item", item.DisplayName.GetPluralText(1)))); return; }
         long keep = (long)Math.Max(0, Math.Floor(step.Amount));
         int quantity = stack ? (int)Math.Max(0, have - keep) : Math.Min(1, have);
         if (quantity <= 0 && have <= 0 && Rares.Is(item)) { End(step, StepStatus.Skipped, NoItem(step.TargetId)); return; }   // (sold, but still in the game until it restarts)
-        if (quantity <= 0 && have <= 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_bank", "skipped: no {name} in the bank", ("name", name))); return; }
-        if (quantity <= 0) { End(step, StepStatus.Done, Lang.F("queue.done_nothing_equip_bank_holds", "done: nothing to equip (the bank holds {have:N0}, {keep:N0} are kept)", ("have", have), ("keep", keep))); return; }
-        if (!equip.Requirements.AreMet) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_cannot_equipped_yet", "skipped: {name} cannot be equipped yet ({missing})", ("name", name), ("missing", Targets.Missing(equip.Requirements)))); return; }
+        if (quantity <= 0 && have <= 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_bank", ("name", name))); return; }
+        if (quantity <= 0) { End(step, StepStatus.Done, Lang.F("queue.done_nothing_equip_bank_holds", ("have", have), ("keep", keep))); return; }
+        if (!equip.Requirements.AreMet) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_cannot_equipped_yet", ("name", name), ("missing", Targets.Missing(equip.Requirements)))); return; }
         var slots = combat.Equipment.GetAvailableSlotsForItem(item);
-        if (slots.Count == 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_there_no_free_slot", "skipped: there is no free slot for {name}", ("name", name))); return; }
+        if (slots.Count == 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_there_no_free_slot", ("name", name))); return; }
         // A stack that is already on is topped up in its own slot; otherwise an empty slot of its kind first (a second ring).
         var slot = slots.FirstOrDefault(a => !a.Slot.IsEmpty && a.Slot.Equipped.Item == item) ?? slots.FirstOrDefault(a => a.Slot.IsEmpty) ?? slots[0];
         int before = combat.Equipment.GetEquippedQuantity(item);
         combat.ItemEquipping.EquipItem(item, quantity, slot.Slot.Slot);
         int after = combat.Equipment.GetEquippedQuantity(item);
         if (after > before) { step.Ran = true; s_ranThisRound = true; s_laneRan.Add(LaneOf(step)); }
-        if (after > before) End(step, StepStatus.Done, stack ? Lang.F("queue.done_equipped_now", "done: equipped {added:N0} {name} ({after:N0} on now)", ("added", after - before), ("name", name), ("after", after)) : Lang.F("queue.done_equipped", "done: equipped {item}", ("item", item.DisplayName.GetPluralText(1))));
-        else End(step, StepStatus.Skipped, Lang.F("queue.skipped_game_did_not_equip", "skipped: the game did not equip {name}", ("name", name)));
+        if (after > before) End(step, StepStatus.Done, stack ? Lang.F("queue.done_equipped_now", ("added", after - before), ("name", name), ("after", after)) : Lang.F("queue.done_equipped", ("item", item.DisplayName.GetPluralText(1))));
+        else End(step, StepStatus.Skipped, Lang.F("queue.skipped_game_did_not_equip", ("name", name)));
     }
 
     // ---------------------------------------------------------------- food (0.13.0, by madmousepad)
@@ -2614,10 +2596,10 @@ public static partial class Queue
     /// <summary>"12 Shrimp left" / "no food selected", for the State column.</summary>
     static string FoodText(Game game, Step step)
     {
-        if (FoodSlot(game, step.Entity) is not { } slot) return Lang.T("queue.no_food_slot", "no food slot");
-        if (slot.SelectedFood?.Item is not { } item) return Lang.T("queue.no_food_selected", "no food selected");
+        if (FoodSlot(game, step.Entity) is not { } slot) return Lang.T("queue.no_food_slot");
+        if (slot.SelectedFood?.Item is not { } item) return Lang.T("queue.no_food_selected");
         int left = slot.Inventory.GetQuantity(item);
-        return Lang.F("queue.left", "{left:N0} {item} left", ("left", left), ("item", item.DisplayName.GetPluralText(left)));
+        return Lang.F("queue.left", ("left", left), ("item", item.DisplayName.GetPluralText(left)));
     }
 
     /// <summary>
@@ -2628,16 +2610,16 @@ public static partial class Queue
     {
         if (ItemOf(game, step.TargetId) is not { } item) { End(step, StepStatus.Skipped, NoItem(step.TargetId)); return; }
         string name = item.DisplayName.GetPluralText(2), skill = step.SubjectName != "" ? step.SubjectName : step.Extra;
-        if (!item.Capabilities.TryGet<FoodCapability>(out _)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_not_food", "skipped: {name} are not food", ("name", name))); return; }
-        if (FoodSlot(game, step.Extra) is not { } slot) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_eats_no_food_game", "skipped: {skill} eats no food in this game", ("skill", skill))); return; }
+        if (!item.Capabilities.TryGet<FoodCapability>(out _)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_not_food", ("name", name))); return; }
+        if (FoodSlot(game, step.Extra) is not { } slot) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_eats_no_food_game", ("skill", skill))); return; }
         int have = slot.Inventory.GetQuantity(item);
-        if (slot.SelectedFood?.Item == item) { End(step, StepStatus.Done, Lang.F("queue.done_already_eats_bank", "done: {skill} already eats {name} ({have:N0} in the bank)", ("skill", skill), ("name", name), ("have", have))); return; }
-        if (have <= 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_bank", "skipped: no {name} in the bank", ("name", name))); return; }
+        if (slot.SelectedFood?.Item == item) { End(step, StepStatus.Done, Lang.F("queue.done_already_eats_bank", ("skill", skill), ("name", name), ("have", have))); return; }
+        if (have <= 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_bank", ("name", name))); return; }
         slot.SelectFood(item);
         bool selected = slot.SelectedFood?.Item == item;
         if (selected) { step.Ran = true; s_ranThisRound = true; s_laneRan.Add(LaneOf(step)); }
-        if (selected) End(step, StepStatus.Done, Lang.F("queue.done_now_eats_bank", "done: {skill} now eats {name} ({have:N0} in the bank)", ("skill", skill), ("name", name), ("have", have)));
-        else End(step, StepStatus.Skipped, Lang.F("queue.skipped_game_did_not_give", "skipped: the game did not give {skill} the {name}", ("skill", skill), ("name", name)));
+        if (selected) End(step, StepStatus.Done, Lang.F("queue.done_now_eats_bank", ("skill", skill), ("name", name), ("have", have)));
+        else End(step, StepStatus.Skipped, Lang.F("queue.skipped_game_did_not_give", ("skill", skill), ("name", name)));
     }
 
     // ---------------------------------------------------------------- bait (0.21.0, asked for on Nexus)
@@ -2671,17 +2653,17 @@ public static partial class Queue
     {
         if (ItemOf(game, step.TargetId) is not { } item) { End(step, StepStatus.Skipped, NoItem(step.TargetId)); return; }
         string name = item.DisplayName.GetPluralText(2), skill = step.SubjectName != "" ? step.SubjectName : step.Extra;
-        if (!item.Capabilities.TryGet<FishingBaitCapability>(out _)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_not_bait", "skipped: {name} are not bait", ("name", name))); return; }
-        if (BaitSlot(game, step.Extra) is not { } slot || !slot.BaitItems.Contains(item)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_uses_no_bait_game", "skipped: {skill} uses no such bait in this game", ("skill", skill))); return; }
+        if (!item.Capabilities.TryGet<FishingBaitCapability>(out _)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_not_bait", ("name", name))); return; }
+        if (BaitSlot(game, step.Extra) is not { } slot || !slot.BaitItems.Contains(item)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_uses_no_bait_game", ("skill", skill))); return; }
         int have = slot.Inventory.GetQuantity(item);
         // (none in the bank first: the game keeps a bait chosen after the last one is used, and "done" would hide that)
-        if (have <= 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_bank", "skipped: no {name} in the bank", ("name", name))); return; }
-        if (slot.SelectedBait == item) { End(step, StepStatus.Done, Lang.F("queue.done_already_bait_bank", "done: {skill} already uses {name} ({have:N0} in the bank)", ("skill", skill), ("name", name), ("have", have))); return; }
+        if (have <= 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_bank", ("name", name))); return; }
+        if (slot.SelectedBait == item) { End(step, StepStatus.Done, Lang.F("queue.done_already_bait_bank", ("skill", skill), ("name", name), ("have", have))); return; }
         slot.SelectBait(item);
         bool selected = slot.SelectedBait == item;
         if (selected) { step.Ran = true; s_ranThisRound = true; s_laneRan.Add(LaneOf(step)); }
-        if (selected) End(step, StepStatus.Done, Lang.F("queue.done_now_bait_bank", "done: {skill} now uses {name} ({have:N0} in the bank)", ("skill", skill), ("name", name), ("have", have)));
-        else End(step, StepStatus.Skipped, Lang.F("queue.skipped_game_did_not_give", "skipped: the game did not give {skill} the {name}", ("skill", skill), ("name", name)));
+        if (selected) End(step, StepStatus.Done, Lang.F("queue.done_now_bait_bank", ("skill", skill), ("name", name), ("have", have)));
+        else End(step, StepStatus.Skipped, Lang.F("queue.skipped_game_did_not_give", ("skill", skill), ("name", name)));
     }
 
     // ---------------------------------------------------------------- the toolbelt (0.17.0): potions, oven mitts, utilities, tools
@@ -2757,10 +2739,10 @@ public static partial class Queue
     /// <summary>"40 in the toolbelt" / "none left in the toolbelt", for the State column.</summary>
     static string ToolText(Game game, Step step, IGoal g)
     {
-        if (ToolLeft(game, step, g) is not { } left) return Lang.F("queue.not_toolbelt_game", "{item} do not go in a toolbelt in this game", ("item", g.SubjectName));
-        if (left <= 0) return step.HasOthers ? Lang.F("queue.toolbelt_none_left_named", "no {item} left in the toolbelt", ("item", g.SubjectName)) : Lang.T("queue.toolbelt_none_left", "none left in the toolbelt");
-        return step.HasOthers ? Lang.F("queue.toolbelt_left_named", "{left:N0} {item} in the toolbelt", ("left", left), ("item", g.SubjectName))
-            : Lang.F("queue.toolbelt_left", "{left:N0} in the toolbelt", ("left", left));
+        if (ToolLeft(game, step, g) is not { } left) return Lang.F("queue.not_toolbelt_game", ("item", g.SubjectName));
+        if (left <= 0) return step.HasOthers ? Lang.F("queue.toolbelt_none_left_named", ("item", g.SubjectName)) : Lang.T("queue.toolbelt_none_left");
+        return step.HasOthers ? Lang.F("queue.toolbelt_left_named", ("left", left), ("item", g.SubjectName))
+            : Lang.F("queue.toolbelt_left", ("left", left));
     }
 
     /// <summary>
@@ -2773,35 +2755,35 @@ public static partial class Queue
     {
         if (ItemOf(game, step.TargetId) is not { } item) { End(step, StepStatus.Skipped, NoItem(step.TargetId)); return; }
         string name = item.DisplayName.GetPluralText(2);
-        if (!item.Capabilities.TryGet<ToolbeltCapability>(out var cap)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_not_toolbelt", "skipped: {name} do not go in a toolbelt", ("name", name))); return; }
-        if (ToolbeltFor(game, item, step.Extra) is not { } belt) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_toolbelt_slot_for", "skipped: no toolbelt has a slot for {name}", ("name", name))); return; }
+        if (!item.Capabilities.TryGet<ToolbeltCapability>(out var cap)) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_not_toolbelt", ("name", name))); return; }
+        if (ToolbeltFor(game, item, step.Extra) is not { } belt) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_toolbelt_slot_for", ("name", name))); return; }
         string skill = belt.Entity.DisplayName.Text;
         ToolbeltComponent toolbelt = belt.Toolbelt;
         bool stack = cap.CanEquipQuantity;
-        if (!stack && toolbelt.IsItemEquipped(item)) { End(step, StepStatus.Done, Lang.F("queue.done_already_toolbelt", "done: {item} is already in the {skill} toolbelt", ("item", item.DisplayName.GetPluralText(1)), ("skill", skill))); return; }
+        if (!stack && toolbelt.IsItemEquipped(item)) { End(step, StepStatus.Done, Lang.F("queue.done_already_toolbelt", ("item", item.DisplayName.GetPluralText(1)), ("skill", skill))); return; }
         int have = Bank(game)?.Inventory.GetQuantity(item) ?? 0, before = Math.Max(0, toolbelt.GetEquippedQuantity(item));
         long keep = stack ? (long)Math.Max(0, Math.Floor(step.Amount)) : 0;
         int quantity = stack ? (int)Math.Min(int.MaxValue, Math.Max(0, have - keep)) : Math.Min(1, have);
         if (quantity <= 0 && have <= 0)
         {
-            if (before > 0) End(step, StepStatus.Done, Lang.F("queue.done_no_more_bank_toolbelt", "done: no more {name} in the bank ({on:N0} in the toolbelt)", ("name", name), ("on", before)));
-            else End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_bank", "skipped: no {name} in the bank", ("name", name)));
+            if (before > 0) End(step, StepStatus.Done, Lang.F("queue.done_no_more_bank_toolbelt", ("name", name), ("on", before)));
+            else End(step, StepStatus.Skipped, Lang.F("queue.skipped_no_bank", ("name", name)));
             return;
         }
-        if (quantity <= 0) { End(step, StepStatus.Done, Lang.F("queue.done_nothing_toolbelt_bank_holds", "done: nothing to put in (the bank holds {have:N0}, {keep:N0} are kept)", ("have", have), ("keep", keep))); return; }
-        if (!cap.Requirements.AreMet) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_cannot_equipped_yet", "skipped: {name} cannot be equipped yet ({missing})", ("name", name), ("missing", Targets.Missing(cap.Requirements)))); return; }
+        if (quantity <= 0) { End(step, StepStatus.Done, Lang.F("queue.done_nothing_toolbelt_bank_holds", ("have", have), ("keep", keep))); return; }
+        if (!cap.Requirements.AreMet) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_cannot_equipped_yet", ("name", name), ("missing", Targets.Missing(cap.Requirements)))); return; }
         // (the game's own Equip quietly does nothing for a locked slot: only unlocked ones are tried)
         List<IActiveToolbeltSlot> slots = toolbelt.GetAvailableSlotsForItem(item).Where(a => a.Slot.UnlockRequirements.AreMet).ToList();
-        if (slots.Count == 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_toolbelt_slot_locked", "skipped: the {skill} toolbelt slot for {name} is locked", ("skill", skill), ("name", name))); return; }
+        if (slots.Count == 0) { End(step, StepStatus.Skipped, Lang.F("queue.skipped_toolbelt_slot_locked", ("skill", skill), ("name", name))); return; }
         // The slot that holds this item already (topped up), else an empty one of its kind (a second utility), else the first.
         IActiveToolbeltSlot slot = slots.FirstOrDefault(a => a.Equipped?.Item == item) ?? slots.FirstOrDefault(a => a.Equipped == null) ?? slots[0];
         belt.EquipItem(item, quantity, slot.Slot);
         int after = Math.Max(0, toolbelt.GetEquippedQuantity(item));
         if (after > before) { step.Ran = true; s_ranThisRound = true; s_laneRan.Add(LaneOf(step)); }
         if (after > before) End(step, StepStatus.Done, stack
-            ? Lang.F("queue.done_toolbelt_now", "done: put {added:N0} {name} in the {skill} toolbelt ({after:N0} in it now)", ("added", after - before), ("name", name), ("skill", skill), ("after", after))
-            : Lang.F("queue.done_toolbelt_one", "done: put {item} in the {skill} toolbelt", ("item", item.DisplayName.GetPluralText(1)), ("skill", skill)));
-        else End(step, StepStatus.Skipped, Lang.F("queue.skipped_game_did_not_toolbelt", "skipped: the game did not put {name} in the toolbelt", ("name", name)));
+            ? Lang.F("queue.done_toolbelt_now", ("added", after - before), ("name", name), ("skill", skill), ("after", after))
+            : Lang.F("queue.done_toolbelt_one", ("item", item.DisplayName.GetPluralText(1)), ("skill", skill)));
+        else End(step, StepStatus.Skipped, Lang.F("queue.skipped_game_did_not_toolbelt", ("name", name)));
     }
 
     // ---------------------------------------------------------------- "run from here" (0.13.0, by madmousepad)
@@ -2820,7 +2802,7 @@ public static partial class Queue
         int lane = LaneOf(target);
         if (!wasRunning && !StopAtEnd && StopReached(s_game))
         {
-            Note = Lang.F("queue.nothing_do_already_queue_stop", "Nothing to do: {stopText} already, and that is the queue's stop. Change or remove the stop to run the queue.", ("stopText", StopText(StopWhen!)));
+            Note = Lang.F("queue.nothing_do_already_queue_stop", ("stopText", StopText(StopWhen!)));
             RaiseChanged();
             return false;
         }
@@ -2843,7 +2825,7 @@ public static partial class Queue
             s_cannotAttack.Remove(s);
             if (i < index)
             {
-                if (s.Run != RunState.Done || !wasRunning) Say(s, StepStatus.Skipped, Lang.F("queue.skipped_queue_went_from_step", "skipped: the queue went on from step {number}", ("number", index + 1)));
+                if (s.Run != RunState.Done || !wasRunning) Say(s, StepStatus.Skipped, Lang.F("queue.skipped_queue_went_from_step", ("number", index + 1)));
                 s.Run = RunState.Done;
             }
             else
@@ -2864,7 +2846,7 @@ public static partial class Queue
             s_resume = true;
             Start();
             if (!Running) return false;
-            Note = Lang.F("queue.started_from_step", "Started from step {number}: {name}.", ("number", index + 1), ("name", ShownName(target.Name)));
+            Note = Lang.F("queue.started_from_step", ("number", index + 1), ("name", ShownName(target.Name)));
             RaiseChanged();
             return true;
         }
@@ -2874,7 +2856,7 @@ public static partial class Queue
         s_workedThisRound = s_ranThisRound;
         s_emptyVisited.Clear();   // the player chose where the queue goes on: a fresh start for queues going round
         SetIndex();
-        Note = Lang.F("queue.went_from_step", "Went on from step {number}: {name}.", ("number", index + 1), ("name", ShownName(target.Name)));
+        Note = Lang.F("queue.went_from_step", ("number", index + 1), ("name", ShownName(target.Name)));
         Publish();
         RaiseChanged();
         return true;
@@ -2909,20 +2891,20 @@ public static partial class Queue
     /// </summary>
     static void SwitchTo(Game game, Step step)
     {
-        if (EarlierAtWork(step)) { Wait(step, Lang.T("queue.waiting_steps_before_finish", "waiting: for the steps before it to finish")); return; }
+        if (EarlierAtWork(step)) { Wait(step, Lang.T("queue.waiting_steps_before_finish")); return; }
         // In lanes: every other lane is through first (also a lane whose steps have not started yet).
         if (LaneMode && Steps.Any(s => LaneOf(s) != LaneOf(step) && s.Run != RunState.Done))
         {
-            Wait(step, Lang.T("queue.waiting_other_lanes_finish", "waiting: for the other lanes to finish"));
+            Wait(step, Lang.T("queue.waiting_other_lanes_finish"));
             return;
         }
         if (!TakeIf(game, step)) return;   // (0.19.0)
         if (GetPreset(step.TargetId) == null || string.Equals(step.TargetId, AutoName, StringComparison.OrdinalIgnoreCase))
         {
-            End(step, StepStatus.Skipped, Lang.F("queue.skipped_there_no_saved_queue", "skipped: there is no saved queue called '{targetId}'", ("targetId", step.TargetId)));
+            End(step, StepStatus.Skipped, Lang.F("queue.skipped_there_no_saved_queue", ("targetId", step.TargetId)));
             return;
         }
-        End(step, StepStatus.Done, Lang.F("queue.done_going_with", "done: going on with '{targetId}'", ("targetId", step.TargetId)));
+        End(step, StepStatus.Done, Lang.F("queue.done_going_with", ("targetId", step.TargetId)));
         s_switchTo = step.TargetId;
         s_switchFrom = step;
     }
@@ -2941,29 +2923,29 @@ public static partial class Queue
                 s_emptyVisited.Clear();
                 string saved = s_presets.Keys.FirstOrDefault(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase)) ?? name;
                 Finish(string.Equals(Name, saved, StringComparison.OrdinalIgnoreCase)
-                    ? Lang.F("queue.queue_stopped_nothing_could_done", "The queue stopped: nothing in '{saved}' could be done, and it goes back to itself.", ("saved", saved))
-                    : Lang.F("queue.queue_stopped_came_back_with", "The queue stopped: it came back to '{saved}' with nothing done in between.", ("saved", saved)));
+                    ? Lang.F("queue.queue_stopped_nothing_could_done", ("saved", saved))
+                    : Lang.F("queue.queue_stopped_came_back_with", ("saved", saved)));
                 return;
             }
         }
         string from = Name;
         if (!LoadPresetCore(name, out string message, byQueue: true)) { Finish(message); return; }
-        Note = from == "" ? Lang.F("queue.went_on_with_saved", "the queue went on with the saved queue '{name}'.", ("name", Shown(Name)))
-            : Lang.F("queue.went_on_from_saved", "'{from}' went on with the saved queue '{name}'.", ("from", Shown(from)), ("name", Shown(Name)));
+        Note = from == "" ? Lang.F("queue.went_on_with_saved", ("name", Shown(Name)))
+            : Lang.F("queue.went_on_from_saved", ("from", Shown(from)), ("name", Shown(Name)));
         Trace($"went on with the saved queue '{Name}' ({Steps.Count} step(s)): {message}");
     }
 
     static void Watch(Game game, Step step, double seconds)
     {
         ActionComponent? action = Targets.Find(game, step.Entity);
-        if (action == null) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_skill_not_game", "skipped: this skill is not in the game")); return; }
+        if (action == null) { End(step, StepStatus.Skipped, Lang.T("queue.skipped_skill_not_game")); return; }
         // Fights waiting offline: a fight step is looked at again when the game is back; the time it fights meanwhile still counts (Time column, "for N minutes").
         if (HandsOff(action)) { if (StepDoing(action, step)) step.Seconds += seconds; return; }
         var wanted = new Target(step.TargetId, step.Name, step.Extra);
         Target? now = Targets.Current(action);
         if (now == null)
         {
-            if (s_died && step.Entity == CombatId) { s_died = false; Pause(Lang.T("queue.your_character_died_so_queue", "Your character died, so the queue is paused.")); return; }
+            if (s_died && step.Entity == CombatId) { s_died = false; Pause(Lang.T("queue.your_character_died_so_queue")); return; }
             // It stopped just as the goal was reached (the last materials made the last of it): that is a finish.
             if (Reached(game, step)) { End(step, StepStatus.Done, DoneText(game, step)); return; }
             // Stopped with the game's own Stop button: the player is done with this step. It leaves the queue
@@ -2999,11 +2981,11 @@ public static partial class Queue
             if (Targets.OnMainThread && main != null && !idleOfOurs && !Steps.Any(s => s.Run == RunState.Running && s.Entity == main.Entity.Id)
                 && (bumped || Capacity() <= 1))
             {
-                Pause(Lang.T("queue.you_started_something_else_so", "You started something else, so the queue is paused."));
+                Pause(Lang.T("queue.you_started_something_else_so"));
                 return;
             }
             // A fight the game ended because the player could not attack any more (out of ammo, out of runes): say why.
-            if (action is CombatActionComponent && CannotAttack(game) is { Length: > 0 } cannot) { End(step, StepStatus.Done, Lang.F("state.done_because", "done: {why}", ("why", cannot))); return; }
+            if (action is CombatActionComponent && CannotAttack(game) is { Length: > 0 } cannot) { End(step, StepStatus.Done, Lang.F("state.done_because", ("why", cannot))); return; }
             // It stopped by itself. Out of materials while an earlier step, or something running beside it, is
             // still making them: wait for more instead of calling the step done.
             if (Targets.Batches(game, action, wanted) == 0 && MoreComing(game, step, action, wanted))
@@ -3014,7 +2996,7 @@ public static partial class Queue
                 return;
             }
             End(step, StepStatus.Done, action is HuntingActionComponent && Targets.Batches(game, action, wanted) == 0
-                ? Lang.T("queue.done_out_traps_stopped_by", "done: out of traps (it stopped by itself)") : Lang.T("queue.done_stopped_by_itself", "done (it stopped by itself)"));
+                ? Lang.T("queue.done_out_traps_stopped_by") : Lang.T("queue.done_stopped_by_itself"));
             return;
         }
         if (!Targets.IsDoing(action, wanted))
@@ -3029,11 +3011,11 @@ public static partial class Queue
                     || Capacity() > 1 && game.ActionManager.ActiveActions.Any(a => a.Entity.Id != step.Entity);
                 if (others ? Targets.StartBeside(game, action, wanted, out string problem) : Targets.Start(game, action, wanted, out problem))
                     step.Following = Targets.Current(action)?.Id ?? "";
-                else End(step, StepStatus.Done, Lang.F("state.done_because", "done: {why}", ("why", problem)));
+                else End(step, StepStatus.Done, Lang.F("state.done_because", ("why", problem)));
                 return;
             }
             // Offline it is not the player: the step is looked at again when the game is back.
-            if (Targets.OnMainThread) Pause(Lang.T("queue.you_changed_what_skill_doing", "You changed what this skill is doing, so the queue is paused."));
+            if (Targets.OnMainThread) Pause(Lang.T("queue.you_changed_what_skill_doing"));
             return;
         }
         step.Following = now.Id;
@@ -3058,7 +3040,7 @@ public static partial class Queue
             {
                 s_cannotAttack.Remove(step);
                 if (!action.TryStop()) action.TryStop(force: true);
-                End(step, StepStatus.Done, Lang.F("state.done_because", "done: {why}", ("why", why)));
+                End(step, StepStatus.Done, Lang.F("state.done_because", ("why", why)));
                 return;
             }
         }
@@ -3067,13 +3049,13 @@ public static partial class Queue
         // A paused fight (the game's pause button, or a boss that waits for the player): it says so. While the game is
         // closed nobody unpauses it, so a kill goal waits for the player; time still counts, as with the game open.
         if (action is CombatActionComponent { IsPaused: true })
-            Say(step, StepStatus.Running, Lang.F("state.running_fight_paused", "running  {progress} (the fight is paused)", ("progress", progress)), progress);
+            Say(step, StepStatus.Running, Lang.F("state.running_fight_paused", ("progress", progress)), progress);
         // An Agility step waiting for a technique its path does not train (0.18.0): it says so, and goes on (another
         // lane or an "or" goal may still end it). The path is the one chosen on the course in the game.
         else if (action is GamesByMalcs.Melvor2.Entities.Agility.AgilityActionComponent && UntrainedTechnique(game, step) is { } untrained)
-            Say(step, StepStatus.Running, Lang.F("state.running_path_no_technique_xp", "running  {progress} (this path gives no {technique} XP: pick another path on the course)",
+            Say(step, StepStatus.Running, Lang.F("state.running_path_no_technique_xp",
                 ("progress", progress), ("technique", untrained)), progress);
-        else Say(step, StepStatus.Running, Lang.F("state.running_progress", "running  {progress}", ("progress", progress)), progress);
+        else Say(step, StepStatus.Running, Lang.F("state.running_progress", ("progress", progress)), progress);
     }
 
     /// <summary>A technique this step waits for that the Agility path running now does not train ("Climbing technique"), or null.</summary>
@@ -3098,13 +3080,13 @@ public static partial class Queue
         try
         {
             var weapon = combat.Equipment.CurrentWeapon.Weapon;
-            if (weapon.RequiredAmmoType is { } ammo && !combat.Equipment.IsAmmoEquipped(ammo)) return Lang.T("queue.out_ammo", "out of ammo");
+            if (weapon.RequiredAmmoType is { } ammo && !combat.Equipment.IsAmmoEquipped(ammo)) return Lang.T("queue.out_ammo");
             if (combat.Player.GetSelectedStance(weapon.Type).CombatStyle.UsesSpells)
             {
                 var spell = combat.MagicSpells.SelectedSpell;
-                if (spell == null) return Lang.T("queue.no_spell_picked", "no spell picked");
+                if (spell == null) return Lang.T("queue.no_spell_picked");
                 if (spell.RuneStats.RuneCosts.Values.Any(v => combat.MagicSpells.Inventory.GetQuantity(v.Value.Item) < v.Value.Quantity))
-                    return Lang.T("queue.out_runes", "out of runes");
+                    return Lang.T("queue.out_runes");
             }
         }
         catch { }   // (a game version that reads differently: the fight goes on as before)
@@ -3121,12 +3103,12 @@ public static partial class Queue
         Trace($"{Number(step)}: stopped with the game's button, taken out of the queue");
         Steps.Remove(step);
         Save();
-        string told = Lang.F("queue.you_stopped_so_was_taken", "You stopped '{name}', so it was taken out of the queue.", ("name", Shown(step)));
-        if (othersLeft || Repeat && Steps.Count > 0) { Note = told + Lang.T("queue.queue_goes", " The queue goes on."); return; }
+        string told = Lang.F("queue.you_stopped_so_was_taken", ("name", Shown(step)));
+        if (othersLeft || Repeat && Steps.Count > 0) { Note = told + Lang.T("queue.queue_goes"); return; }
         // That was the last thing to do: the queue ends here, and the idle action does not jump in right away.
-        Finish(told + Lang.T("queue.nothing_left_do", " Nothing is left to do."));
+        Finish(told + Lang.T("queue.nothing_left_do"));
         s_idleBlocked = true;
-        IdleSays(Lang.T("queue.not_started_you_stopped_last", "not started: you stopped the last step"));
+        IdleSays(Lang.T("queue.not_started_you_stopped_last"));
     }
 
     static BankEntity? Bank(Game game) => game.Entities.TryGetObjectById("MelvorBase:Bank", out GameEntity? e) ? e as BankEntity : null;
@@ -3375,10 +3357,10 @@ public static partial class Queue
 
     /// <summary>"done" with the reason when the step's second goal ended it (the first one is the plain "done").</summary>
     static string DoneText(Game game, Step step) =>
-        step.Until == Until.FoodRunsOut && Reached(game, step, step) ? Lang.T("queue.done_food_ran_out", "done: the food ran out")
-        : step.Until == Until.ToolRunsOut && Reached(game, step, step) ? Lang.F("queue.done_toolbelt_ran_out", "done: no {item} left in the toolbelt", ("item", step.SubjectName))
+        step.Until == Until.FoodRunsOut && Reached(game, step, step) ? Lang.T("queue.done_food_ran_out")
+        : step.Until == Until.ToolRunsOut && Reached(game, step, step) ? Lang.F("queue.done_toolbelt_ran_out", ("item", step.SubjectName))
         : !Reached(game, step, step) && step.Others.FirstOrDefault(g => Reached(game, step, g)) is { } other
-            ? Lang.F("queue.done_2", "done: {progress} ({second})", ("progress", Progress(game, step, other)), ("second", other.Text)) : Lang.T("state.done", "done");
+            ? Lang.F("queue.done_2", ("progress", Progress(game, step, other)), ("second", other.Text)) : Lang.T("state.done");
 
     static string Clock(double seconds) => Duration(seconds);
 
@@ -3390,30 +3372,30 @@ public static partial class Queue
     }
 
     static string Progress(Game game, Step step) =>
-        step.Others.Aggregate(Progress(game, step, step), (text, g) => Lang.F("queue.or", "{progress}  |  or  {progress2}", ("progress", text), ("progress2", Progress(game, step, g))));
+        step.Others.Aggregate(Progress(game, step, step), (text, g) => Lang.F("queue.or", ("progress", text), ("progress2", Progress(game, step, g))));
 
     static string Progress(Game game, Step step, IGoal g) => g.Until switch
     {
         Until.Item => $"{Counted(game, step, g):N0} / {g.Amount:N0}" + (step.HasOthers ? $" {g.SubjectName}" : ""),
         Until.ItemLeft => step.HasOthers
-            ? Lang.F("progress.item_left_named", "{owned:N0} {item} left, stops at {amount:N0}", ("owned", Owned(game, g)), ("item", g.SubjectName), ("amount", g.Amount))
-            : Lang.F("progress.item_left", "{owned:N0} left, stops at {amount:N0}", ("owned", Owned(game, g)), ("amount", g.Amount)),
+            ? Lang.F("progress.item_left_named", ("owned", Owned(game, g)), ("item", g.SubjectName), ("amount", g.Amount))
+            : Lang.F("progress.item_left", ("owned", Owned(game, g)), ("amount", g.Amount)),
         // (a technique always says which: "level 13 / 20" on an Agility step would read as the skill's own level)
         Until.Level => step.HasOthers || Techniques.Is(g.Subject)
-            ? Lang.F("progress.level_named", "{skill} level {level} / {amount:0}", ("skill", Techniques.NameFor(g.Subject, g.SubjectName)), ("level", Level(game, g)), ("amount", g.Amount))
-            : Lang.F("progress.level", "level {level} / {amount:0}", ("level", Level(game, g)), ("amount", g.Amount)),
+            ? Lang.F("progress.level_named", ("skill", Techniques.NameFor(g.Subject, g.SubjectName)), ("level", Level(game, g)), ("amount", g.Amount))
+            : Lang.F("progress.level", ("level", Level(game, g)), ("amount", g.Amount)),
         Until.Minutes => $"{Clock(step.Seconds)} / {Clock(g.Amount * 60)}",
         Until.Made => step.HasOthers
-            ? Lang.F("progress.made_named", "{made:N0} / {amount:N0} {item} made", ("made", Made(step, g)), ("amount", g.Amount), ("item", g.SubjectName))
-            : Lang.F("progress.made", "{made:N0} / {amount:N0} made", ("made", Made(step, g)), ("amount", g.Amount)),
-        Until.Times => Lang.P("progress.times", g.Amount, "{times:N0} / {count:N0} time", "{times:N0} / {count:N0} times", ("times", Times(step, g))),
+            ? Lang.F("progress.made_named", ("made", Made(step, g)), ("amount", g.Amount), ("item", g.SubjectName))
+            : Lang.F("progress.made", ("made", Made(step, g)), ("amount", g.Amount)),
+        Until.Times => Lang.P("progress.times", g.Amount, ("times", Times(step, g))),
         Until.Spent => step.HasOthers
-            ? Lang.F("progress.spent_named", "{spent:N0} / {amount:N0} {item} used up", ("spent", Spent(step, g)), ("amount", g.Amount), ("item", g.SubjectName))
-            : Lang.F("progress.spent", "{spent:N0} / {amount:N0} used up", ("spent", Spent(step, g)), ("amount", g.Amount)),
-        Until.Nodes => Lang.P("progress.nodes", g.Amount, "{nodes:N0} / {count:N0} {kind} node", "{nodes:N0} / {count:N0} {kind} nodes",
+            ? Lang.F("progress.spent_named", ("spent", Spent(step, g)), ("amount", g.Amount), ("item", g.SubjectName))
+            : Lang.F("progress.spent", ("spent", Spent(step, g)), ("amount", g.Amount)),
+        Until.Nodes => Lang.P("progress.nodes", g.Amount,
             ("nodes", Nodes(game, step, g)), ("kind", Step.NodeKind(g.Subject, g.SubjectName))),
         Until.Event => $"{g.SubjectName} {Seen(step, g):N0} / {g.Amount:N0}",
-        Until.Mastery => Mastery.Find(g.Subject) is { } task ? Lang.F("queue.mastery_task", "mastery task {progressText}", ("progressText", Mastery.ProgressText(task))) : Lang.T("queue.mastery_task_not_game", "mastery task not in this game"),
+        Until.Mastery => Mastery.Find(g.Subject) is { } task ? Lang.F("queue.mastery_task", ("progressText", Mastery.ProgressText(task))) : Lang.T("queue.mastery_task_not_game"),
         Until.FoodRunsOut => FoodText(game, step),
         Until.ToolRunsOut => ToolText(game, step, g),
         _ => Clock(step.Seconds),
@@ -3426,12 +3408,12 @@ public static partial class Queue
         {
             if (!Running) return "";
             var atWork = Steps.Where(s => s.Run == RunState.Running).ToList();
-            string meanwhile = s_idleOwned && Idle != null ? Lang.F("headline.meanwhile", "   (meanwhile: {name})", ("name", Shown(Idle))) : "";
-            if (atWork.Count == 0) return Index < Steps.Count ? Lang.F("headline.one", "Queue {number}/{total}: {step}  -  {state}{meanwhile}",
+            string meanwhile = s_idleOwned && Idle != null ? Lang.F("headline.meanwhile", ("name", Shown(Idle))) : "";
+            if (atWork.Count == 0) return Index < Steps.Count ? Lang.F("headline.one",
                 ("number", Index + 1), ("total", Steps.Count), ("step", Shown(Steps[Index])), ("state", Steps[Index].State), ("meanwhile", meanwhile)) : "";
-            if (atWork.Count == 1) return Lang.F("headline.one", "Queue {number}/{total}: {step}  -  {state}{meanwhile}",
+            if (atWork.Count == 1) return Lang.F("headline.one",
                 ("number", Steps.IndexOf(atWork[0]) + 1), ("total", Steps.Count), ("step", Shown(atWork[0])), ("state", atWork[0].State), ("meanwhile", meanwhile));
-            return Lang.F("headline.many", "Queue: {steps}{meanwhile}",
+            return Lang.F("headline.many",
                 ("steps", string.Join("   +   ", atWork.Select(s => $"{Shown(s)} - {(s.Detail != "" ? s.Detail : s.State)}"))), ("meanwhile", meanwhile));
         }
     }

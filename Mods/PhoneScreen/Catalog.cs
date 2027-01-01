@@ -270,7 +270,9 @@ public sealed class Catalog
         s_select.Invoke(null, new object[] { action, target });
         if (!Targets.IsDoing(action, target)) return (false, Zh.F("{0} could not be started.", target.Name));
         string name = $"{Zh.Skill(action.Entity.DisplayName.Text)}: {target.Name.Replace("  (", " (")}";
-        return (true, Zh.F("Started {0}.", name) + (queueWas && !QueueRunning() ? Zh.T(" The queue paused (it does that when you start something yourself).") : ""));
+        return (true, queueWas && !QueueRunning()
+            ? Zh.F("Started {0}. The queue paused (it does that when you start something yourself).", name)
+            : Zh.F("Started {0}.", name));
     }
 
     public static (bool, string) Stop(Game game, string skill)

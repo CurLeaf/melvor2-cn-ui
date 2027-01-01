@@ -45,10 +45,8 @@ public sealed class Menu
     /// <summary>Searchable, grouped item lists: one to give an item, one to put an item on the auto-sell list.</summary>
     PickList<Item> _giveItem = null!, _autoSellAdd = null!;
     static readonly Theme s_theme = Style.Build();
-    /// <summary>The theme of this window: the shared one, with Taiwan's fonts first when it is in Traditional Chinese.</summary>
+    /// <summary>The theme of this window: the shared one with Chinese fallback fonts.</summary>
     readonly Theme _theme = ThemeFor(s_theme);
-    /// <summary>The language this window was built in (it is built again when that changes).</summary>
-    public string BuiltIn { get; } = Active;
 
     // Loot filter page
     List<Item> _droppable = new(), _lootShown = new();
@@ -82,8 +80,6 @@ public sealed class Menu
         _layer.AddChild(center);
 
         var panel = new PanelContainer { CustomMinimumSize = new Vector2(1120, 700), Theme = _theme };
-        // Arabic is written from right to left: the whole window is mirrored (sections on the right, sliders reversed).
-        if (RightToLeft) panel.LayoutDirection = Control.LayoutDirectionEnum.Rtl;
         panel.AddThemeStyleboxOverride("panel", Style.PanelFrame());
         center.AddChild(panel);
         Panel = panel;
@@ -313,9 +309,6 @@ public sealed class Menu
         b.Pressed += onPressed;
         return b;
     }
-
-    /// <summary>Kept so existing callers compile; the window no longer offers a language picker.</summary>
-    public event Action<string>? LanguageChosen;
 
     /// <summary>The page on show (to open the new window on the same page).</summary>
     public int CurrentPage => Math.Max(0, _sections.FindIndex(s => s.Page.Visible));

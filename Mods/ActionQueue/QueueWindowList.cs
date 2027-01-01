@@ -186,15 +186,15 @@ public sealed partial class QueueWindow
 
     void BuildStepMenu()
     {
-        _stepMenu.AddItem(Lang.T("window.run_from_here", "Run from here"), MenuRunFrom);
-        _stepMenu.AddItem(Lang.T("window.edit", "Edit"), MenuEdit);
+        _stepMenu.AddItem(Lang.T("window.run_from_here"), MenuRunFrom);
+        _stepMenu.AddItem(Lang.T("window.edit"), MenuEdit);
         _stepMenu.AddSeparator();
-        _stepMenu.AddItem(Lang.T("window.menu.copy", "Copy  (Ctrl+C)"), MenuCopy);
-        _stepMenu.AddItem(Lang.T("window.menu.paste", "Paste after the selection  (Ctrl+V)"), MenuPaste);
-        _stepMenu.AddItem(Lang.T("window.menu.duplicate", "Duplicate  (Ctrl+D)"), MenuDuplicate);
+        _stepMenu.AddItem(Lang.T("window.menu.copy"), MenuCopy);
+        _stepMenu.AddItem(Lang.T("window.menu.paste"), MenuPaste);
+        _stepMenu.AddItem(Lang.T("window.menu.duplicate"), MenuDuplicate);
         _stepMenu.AddSeparator();
-        _stepMenu.AddItem(Lang.T("window.menu.save_selected", "Save selected as a queue..."), MenuSaveSelected);
-        _stepMenu.AddItem(Lang.T("window.remove", "Remove"), MenuRemove);
+        _stepMenu.AddItem(Lang.T("window.menu.save_selected"), MenuSaveSelected);
+        _stepMenu.AddItem(Lang.T("window.remove"), MenuRemove);
         _stepMenu.IdPressed += id =>
         {
             switch ((int)id)
@@ -219,7 +219,7 @@ public sealed partial class QueueWindow
         Enable(MenuEdit, count == 1);
         Enable(MenuPaste, s_clipboard.Count > 0);
         int remove = _stepMenu.GetItemIndex(MenuRemove);
-        if (remove >= 0) _stepMenu.SetItemText(remove, count > 1 ? Lang.F("window.remove_n", "Remove ({count})", ("count", count)) : Lang.T("window.remove", "Remove"));
+        if (remove >= 0) _stepMenu.SetItemText(remove, count > 1 ? Lang.F("window.remove_n", ("count", count)) : Lang.T("window.remove"));
     }
 
     // ---------------------------------------------------------------- remove, move, lane
@@ -227,10 +227,10 @@ public sealed partial class QueueWindow
     void RemoveSelected()
     {
         List<Step> steps = SelectedSteps();
-        if (steps.Count == 0) { Say(Lang.T("window.select_step_first", "Select a step first.")); return; }
+        if (steps.Count == 0) { Say(Lang.T("window.select_step_first")); return; }
         if (steps.Count == 1) { Queue.RemoveAt(Queue.Steps.IndexOf(steps[0])); return; }
         int removed = Queue.RemoveSteps(steps);
-        Say(Lang.P("window.removed_steps", removed, "Removed {count} step.", "Removed {count} steps."));
+        Say(Lang.P("window.removed_steps", removed));
     }
 
     /// <summary>Move up / down: one step as before; several move together, past the step before (or after) them in their lane.</summary>
@@ -245,7 +245,7 @@ public sealed partial class QueueWindow
             return;
         }
         List<int> lanes = steps.Select(s => Math.Clamp(s.Lane, 1, Queue.MaxLanes)).Distinct().ToList();
-        if (lanes.Count > 1) { Say(Lang.T("window.move_one_lane", "Select steps of one lane to move them together.")); return; }
+        if (lanes.Count > 1) { Say(Lang.T("window.move_one_lane")); return; }
         bool laneMode = Queue.LaneMode;
         List<Step> mine = Queue.Steps.Where(s => !laneMode || Math.Clamp(s.Lane, 1, Queue.MaxLanes) == lanes[0]).ToList();
         int first = mine.IndexOf(steps[0]), last = mine.IndexOf(steps[^1]);
@@ -258,18 +258,18 @@ public sealed partial class QueueWindow
     {
         List<Step> steps = SelectedSteps();
         int index = SelectedIndex();
-        if (index < 0 || index >= Queue.Steps.Count || steps.Count == 0) { Say(Lang.T("window.select_step_first", "Select a step first.")); return; }
+        if (index < 0 || index >= Queue.Steps.Count || steps.Count == 0) { Say(Lang.T("window.select_step_first")); return; }
         int lane = Math.Clamp(Queue.Steps[index].Lane, 1, Queue.MaxLanes) % LanesOffered() + 1;
         if (steps.Count == 1)
         {
             Queue.SetLane(index, lane);
-            Say(Lang.F("window.step_now_lane", "Step {number} is now in lane {lane}.", ("number", index + 1), ("lane", lane)));
+            Say(Lang.F("window.step_now_lane", ("number", index + 1), ("lane", lane)));
             SelectRow(Queue.Steps.IndexOf(steps[0]));
             return;
         }
         // Several: they go to the end of that lane together, in their order.
         Queue.MoveSteps(steps, null, after: true, lane: lane);
-        Say(Lang.F("window.steps_now_lane", "{count} steps are now in lane {lane}.", ("count", steps.Count), ("lane", lane)));
+        Say(Lang.F("window.steps_now_lane", ("count", steps.Count), ("lane", lane)));
         SelectSteps(steps);
     }
 
@@ -281,14 +281,14 @@ public sealed partial class QueueWindow
     void CopySelected()
     {
         List<Step> steps = SelectedSteps();
-        if (steps.Count == 0) { Say(Lang.T("window.select_step_first", "Select a step first.")); return; }
+        if (steps.Count == 0) { Say(Lang.T("window.select_step_first")); return; }
         s_clipboard = steps.Select(Queue.CopyOf).ToList();
-        Say(Lang.P("window.copied", steps.Count, "Copied {count} step: Paste puts it after the selected step.", "Copied {count} steps: Paste puts them after the selected step."));
+        Say(Lang.P("window.copied", steps.Count));
     }
 
     void PasteAfterSelected()
     {
-        if (s_clipboard.Count == 0) { Say(Lang.T("window.nothing_copied", "Nothing is copied yet: select steps and press Copy (Ctrl+C) first.")); return; }
+        if (s_clipboard.Count == 0) { Say(Lang.T("window.nothing_copied")); return; }
         // After the last selected step (the list's order), in its lane; with nothing selected, at the end in the lane chosen for new steps.
         Step? after = SelectedSteps().OrderBy(s => Queue.Steps.IndexOf(s)).LastOrDefault();
         int lane = after != null ? Math.Clamp(after.Lane, 1, Queue.MaxLanes) : NewLane;
@@ -296,18 +296,18 @@ public sealed partial class QueueWindow
         foreach (Step s in pasted) s.Lane = lane;
         Queue.InsertSteps(after != null ? Queue.Steps.IndexOf(after) + 1 : Queue.Steps.Count, pasted);
         SelectSteps(pasted);
-        Say(Lang.P("window.pasted", pasted.Count, "Pasted {count} step.", "Pasted {count} steps."));
+        Say(Lang.P("window.pasted", pasted.Count));
     }
 
     void DuplicateSelected()
     {
         List<Step> steps = SelectedSteps();
-        if (steps.Count == 0) { Say(Lang.T("window.select_step_first", "Select a step first.")); return; }
+        if (steps.Count == 0) { Say(Lang.T("window.select_step_first")); return; }
         List<Step> ordered = steps.OrderBy(s => Queue.Steps.IndexOf(s)).ToList();
         List<Step> copies = ordered.Select(Queue.CopyOf).ToList();   // (each keeps its own lane)
         Queue.InsertSteps(Queue.Steps.IndexOf(ordered[^1]) + 1, copies);
         SelectSteps(copies);
-        Say(Lang.P("window.duplicated", copies.Count, "Duplicated {count} step.", "Duplicated {count} steps."));
+        Say(Lang.P("window.duplicated", copies.Count));
     }
 
     // ---------------------------------------------------------------- save selected
@@ -316,12 +316,12 @@ public sealed partial class QueueWindow
     void StartSaveSelected()
     {
         int count = SelectedSteps().Count;
-        if (count == 0) { Say(Lang.T("window.select_step_first", "Select a step first.")); return; }
+        if (count == 0) { Say(Lang.T("window.select_step_first")); return; }
         _savedMode.ButtonPressed = true;
         _saveSelectedNext = true;
         _presetName.GrabFocus();
         _presetName.SelectAll();
-        Say(Lang.P("window.type_name_save_selected", count, "Type a name and press \"Save selected\" ({count} step).", "Type a name and press \"Save selected\" ({count} steps)."));
+        Say(Lang.P("window.type_name_save_selected", count));
     }
 
     /// <summary>After "Save selected as a queue...": Enter in the name box saves the selection, not the whole queue.</summary>
@@ -352,7 +352,7 @@ public sealed partial class QueueWindow
         _pressedInGroup = null;
         var label = new Label
         {
-            Text = steps.Count == 1 ? Queue.Shown(steps[0]) : Lang.F("window.drag_steps", "{count} steps", ("count", steps.Count)),
+            Text = steps.Count == 1 ? Queue.Shown(steps[0]) : Lang.F("window.drag_steps", ("count", steps.Count)),
             Theme = _theme,
         };
         label.AddThemeColorOverride("font_color", Style.Accent);
@@ -397,7 +397,7 @@ public sealed partial class QueueWindow
         RepaintIfWaiting();
         if (!moved) return;
         SelectSteps(steps);
-        Say(Lang.P("window.moved_steps", steps.Count, "Moved {count} step.", "Moved {count} steps."));
+        Say(Lang.P("window.moved_steps", steps.Count));
     }
 
     void RepaintIfWaiting()
@@ -461,19 +461,19 @@ public sealed partial class QueueWindow
             return new Step
             {
                 Entity = Step.EquipEntity, TargetId = item.Id, Subject = Step.BaitSubject, Extra = baitSkill.Id, SubjectName = baitSkill.Name,
-                Amount = 0, Name = Lang.F("step.name.equip", "Equip: {item}", ("item", item.DisplayName.GetPluralText(1))),
+                Amount = 0, Name = Lang.F("step.name.equip", ("item", item.DisplayName.GetPluralText(1))),
             };
         if (item.Capabilities.TryGet<ToolbeltCapability>(out var tool) && Queue.ToolbeltsBySlot(_game).TryGetValue(tool.FitsInSlot, out var belt))
             return new Step
             {
                 Entity = Step.EquipEntity, TargetId = item.Id, Subject = tool.CanEquipQuantity ? Step.ToolbeltStack : Step.ToolbeltOne,
-                Extra = belt.Entity.Id, SubjectName = belt.Entity.DisplayName.Text, Amount = 0, Name = Lang.F("step.name.equip", "Equip: {item}", ("item", item.DisplayName.GetPluralText(1))),
+                Extra = belt.Entity.Id, SubjectName = belt.Entity.DisplayName.Text, Amount = 0, Name = Lang.F("step.name.equip", ("item", item.DisplayName.GetPluralText(1))),
             };
         if (item.Capabilities.TryGet<GamesByMalcs.Melvor2.Components.Equipment.EquipmentCapability>(out var equip))
             return new Step
             {
                 Entity = Step.EquipEntity, TargetId = item.Id, Subject = equip.CanEquipQuantity ? "stack" : "", Amount = 0,
-                Name = Lang.F("step.name.equip", "Equip: {item}", ("item", item.DisplayName.GetPluralText(1))),
+                Name = Lang.F("step.name.equip", ("item", item.DisplayName.GetPluralText(1))),
             };
         return null;
     }
@@ -490,13 +490,13 @@ public sealed partial class QueueWindow
         _thenEquip.Visible = equip != null;
         if (equip == null) return;
         _thenEquip.Text = equip.IsToolbelt
-            ? Lang.F("window.then_toolbelt", "then put it in the {skill} toolbelt", ("skill", equip.SubjectName))
-            : equip.IsBait ? Lang.F("window.then_bait", "then use it as {skill} bait", ("skill", equip.SubjectName))
-            : Lang.T("window.then_equip", "then equip it");
+            ? Lang.F("window.then_toolbelt", ("skill", equip.SubjectName))
+            : equip.IsBait ? Lang.F("window.then_bait", ("skill", equip.SubjectName))
+            : Lang.T("window.then_equip");
         _thenEquip.TooltipText = equip.IsToolbelt
-            ? Lang.T("window.then_toolbelt_tip", "Adds an Equip step right after this one: it puts all of them the bank holds into the toolbelt\n(also while the game is closed).")
-            : equip.IsBait ? Lang.F("window.then_bait_tip", "Adds an Equip step right after this one: {skill} then uses this bait, as its own bait box does\n(also while the game is closed).", ("skill", equip.SubjectName))
-            : Lang.T("window.then_equip_tip", "Adds an Equip step right after this one: it puts on all of them the bank holds (a stack goes on whole).\nGear is only changed while the game is open; the steps after it wait for that.");
+            ? Lang.T("window.then_toolbelt_tip")
+            : equip.IsBait ? Lang.F("window.then_bait_tip", ("skill", equip.SubjectName))
+            : Lang.T("window.then_equip_tip");
     }
 
     /// <summary>After Add step: the Equip step that goes with it, with the same "only if".</summary>
@@ -506,7 +506,7 @@ public sealed partial class QueueWindow
         // (without the step's "only if": making the item can change what it reads, and the Equip would then not be taken)
         equip.Lane = made.Lane;
         Queue.Add(equip);
-        Say(Lang.F("window.added_with_equip", "Added: {name}, {goal}, then {equip}.", ("name", Queue.Shown(made)), ("goal", made.Goal), ("equip", Queue.Shown(equip))));
+        Say(Lang.F("window.added_with_equip", ("name", Queue.Shown(made)), ("goal", made.Goal), ("equip", Queue.Shown(equip))));
     }
 
     Step? ThenEquipStepFor(Step made) => made.IsInstant ? null : ThenEquipStep();

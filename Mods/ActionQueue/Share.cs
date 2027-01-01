@@ -140,16 +140,16 @@ public static class Share
         stopAtEnd = false;
         problem = "";
         code = new string((code ?? "").Where(c => !char.IsWhiteSpace(c)).ToArray());
-        if (code.Length == 0) { problem = Lang.T("share.there_no_code_read_paste", "There is no code to read. Paste one into the box first."); return false; }
-        if (code.Length > MaxCodeLength) { problem = Lang.T("share.text_too_long_share_code", "That text is too long to be a share code."); return false; }
+        if (code.Length == 0) { problem = Lang.T("share.there_no_code_read_paste"); return false; }
+        if (code.Length > MaxCodeLength) { problem = Lang.T("share.text_too_long_share_code"); return false; }
         string prefix = new[] { Prefix10, Prefix9, Prefix8, Prefix7, Prefix6, Prefix5, Prefix4, Prefix3, Prefix2 }.FirstOrDefault(p => code.StartsWith(p, StringComparison.Ordinal)) ?? Prefix;
         if (!code.StartsWith(prefix, StringComparison.Ordinal))
         {
             // "AQ11:..." and later: made by a newer Action Queue than this one.
             int colon = code.IndexOf(':');
             problem = colon > 2 && colon <= 6 && code.StartsWith("AQ", StringComparison.Ordinal) && code[2..colon].All(char.IsDigit)
-                ? Lang.T("share.code_was_made_by_newer", "That code was made by a newer version of Action Queue. Update the mod to read it.")
-                : Lang.T("share.not_a_share_code", "That is not an Action Queue share code (it must start with AQ1: to AQ10:).");
+                ? Lang.T("share.code_was_made_by_newer")
+                : Lang.T("share.not_a_share_code");
             return false;
         }
 
@@ -166,17 +166,17 @@ public static class Share
             while ((read = deflate.Read(chunk, 0, chunk.Length)) > 0)
             {
                 unpacked.Write(chunk, 0, read);
-                if (unpacked.Length > MaxUnpackedBytes) { problem = Lang.T("share.code_unpacks_far_more_than", "That code unpacks to far more than a queue can be."); return false; }
+                if (unpacked.Length > MaxUnpackedBytes) { problem = Lang.T("share.code_unpacks_far_more_than"); return false; }
             }
             packed = JsonSerializer.Deserialize<Packed>(unpacked.ToArray());
         }
         catch (Exception)
         {
-            problem = Lang.T("share.code_damaged_part_may_missing", "That code is damaged (part of it may be missing). Copy it again in full.");
+            problem = Lang.T("share.code_damaged_part_may_missing");
             return false;
         }
-        if (packed?.S == null || packed.S.Count == 0) { problem = Lang.T("share.code_holds_no_steps", "That code holds no steps."); return false; }
-        if (packed.S.Count > MaxSteps) { problem = Lang.F("share.code_holds_more_than_steps", "That code holds more than {maxSteps} steps.", ("maxSteps", MaxSteps)); return false; }
+        if (packed?.S == null || packed.S.Count == 0) { problem = Lang.T("share.code_holds_no_steps"); return false; }
+        if (packed.S.Count > MaxSteps) { problem = Lang.F("share.code_holds_more_than_steps", ("maxSteps", MaxSteps)); return false; }
 
         foreach (PackedStep s in packed.S)
         {
@@ -186,7 +186,7 @@ public static class Share
                 || (s.O != null || s.P != null) && s.E is Step.SellEntity or Step.EquipEntity or Step.SwitchEntity
                 || s.C != null && IfOf(s.C) == null)
             {
-                problem = Lang.T("share.code_holds_step_makes_no", "That code holds a step that makes no sense, so none of it was taken.");
+                problem = Lang.T("share.code_holds_step_makes_no");
                 steps.Clear();
                 return false;
             }
@@ -204,7 +204,7 @@ public static class Share
             if (!Sensible(w.U, w.A) || !Queue.StopKind((Until)w.U) || string.IsNullOrWhiteSpace(w.J)
                 || Queue.CleanStop(new Goal { Until = (Until)w.U, Amount = w.A, Subject = w.J, SubjectName = w.K ?? "" }) == null)
             {
-                problem = Lang.T("share.code_holds_stop_queue_makes", "That code holds a stop for the queue that makes no sense, so none of it was taken.");
+                problem = Lang.T("share.code_holds_stop_queue_makes");
                 steps.Clear();
                 return false;
             }

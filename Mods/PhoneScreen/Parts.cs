@@ -1018,7 +1018,10 @@ public static class Parts
                 object? r = Call(s_bulk, "OpenAll", bank);
                 long n = Convert.ToInt64(r?.GetType().GetField("Item1")?.GetValue(r) ?? 0L);
                 bool full = r?.GetType().GetField("Item3")?.GetValue(r) is true;
-                return n > 0 ? (true, Zh.F("Opened {0}.", n.ToString("N0")) + (full ? Zh.T(" The bank got full: some are still closed.") : "")) : (false, full ? Zh.T("The bank is full.") : Zh.T("Nothing to open."));
+                if (n <= 0) return (false, full ? Zh.T("The bank is full.") : Zh.T("Nothing to open."));
+                return (true, full
+                    ? Zh.F("Opened {0}. The bank got full: some are still closed.", n.ToString("N0"))
+                    : Zh.F("Opened {0}.", n.ToString("N0")));
             }
         }
         return (false, Zh.T("Unknown command."));

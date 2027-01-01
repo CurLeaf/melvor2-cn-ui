@@ -23,7 +23,7 @@
     <Compile Include="..\Shared\WindowKey.cs" Link="WindowKey.cs" />
     <!-- the Action Queue's per-skill start code: every skill and target, started the way the game does -->
     <Compile Include="..\ActionQueue\Targets.cs" Link="Targets.cs" />
-    <!-- the words Targets.cs uses (the Action Queue's language files, when one is there) -->
+    <!-- the words Targets.cs uses (the Action Queue's fixed Simplified Chinese table, when loaded) -->
     <!-- (only the words table's types; the Action Queue's own Lang stays there) -->
     <Reference Include="MelvorModLoader"><HintPath>$(LoaderDir)\MelvorModLoader.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="GodotSharp"><HintPath>$(GameData)\GodotSharp.dll</HintPath><Private>false</Private></Reference>

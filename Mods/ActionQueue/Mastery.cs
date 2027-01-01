@@ -89,7 +89,7 @@ public static class Mastery
                                 && (kind.Contains("Preserve", StringComparison.Ordinal) || kind.Contains("Spend", StringComparison.Ordinal)),
                         });
                     }
-                    catch (Exception e) { Queue.Log(Lang.F("log.mastery_task_read_failed", "Mastery task {task} could not be read: {why}", ("task", task.Id), ("why", e.Message))); }
+                    catch (Exception e) { Queue.Log(Lang.F("log.mastery_task_read_failed", ("task", task.Id), ("why", e.Message))); }
                 }
             }
         lock (s_lock)
@@ -202,12 +202,12 @@ public static class Mastery
     /// <summary>"1,234 / 2,500", "40%" (a task with a condition), "not yet" (done or not, nothing in between) or "complete".</summary>
     public static string ProgressText(Task t)
     {
-        if (t.Done) return Lang.T("mastery.complete", "complete");
+        if (t.Done) return Lang.T("mastery.complete");
         ActiveMasteryGuildTask a = t.Active;
         if (a.ActiveGoal is { } goal)
-            return goal.MaxProgress > 0 ? $"{Math.Floor(Math.Min(goal.CurrentProgress, goal.MaxProgress)):N0} / {goal.MaxProgress:N0}" : Lang.T("mastery.not_yet", "not yet");
+            return goal.MaxProgress > 0 ? $"{Math.Floor(Math.Min(goal.CurrentProgress, goal.MaxProgress)):N0} / {goal.MaxProgress:N0}" : Lang.T("mastery.not_yet");
         if (a.ConditionGoal is { } condition) return $"{Math.Floor(Math.Clamp(condition.ProgressPercent, 0, 1) * 100):0}%";
-        return Lang.T("mastery.not_yet", "not yet");
+        return Lang.T("mastery.not_yet");
     }
 
     static readonly Regex s_pictures = new(@"\[img[^\]]*\].*?\[/img\]", RegexOptions.IgnoreCase | RegexOptions.Singleline);

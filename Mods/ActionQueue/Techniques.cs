@@ -48,7 +48,7 @@ public static class Techniques
         string name = savedName;
         if (Targets.OnMainThread && Queue.CurrentGame is { } game && Find(game, subject) is { } t) name = t.Technique.DisplayName.Text;
         if (name == "") name = subject.Substring(Prefix.Length);
-        return Lang.F("technique.name", "{name} technique", ("name", name));
+        return Lang.F("technique.name", ("name", name));
     }
 
     /// <summary>A level goal's subject in words: a skill's name as saved, a technique as "Climbing technique".</summary>
@@ -62,8 +62,8 @@ public static class Techniques
         foreach (var pair in agility.Techniques.ActiveTechniques)
         {
             string name = pair.Key.DisplayName.Text;
-            string label = Lang.F("technique.label", "Agility: {name} technique", ("name", name));
-            if (!pair.Key.UnlockRequirements.AreMet) label += Lang.T("technique.locked", " (locked)");
+            string label = Lang.F("technique.label", ("name", name));
+            if (!pair.Key.UnlockRequirements.AreMet) label += Lang.T("technique.locked");
             all.Add((Prefix + pair.Key.Id, label, name));
         }
         return all;
