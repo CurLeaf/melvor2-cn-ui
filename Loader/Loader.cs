@@ -129,7 +129,7 @@ public static class Loader
         var layer = new CanvasLayer { Layer = 128, Name = "MelvorModLoaderBanner" };
         var label = new Label
         {
-            Text = $"Melvor Mod Loader {Version}  -  {s_loaded.Count} 个模组",
+            Text = $"模组加载器 {Version}  -  已加载 {s_loaded.Count} 个模组",
             Position = new Vector2(8, 4),
             Modulate = new Color(0.4f, 1f, 0.4f)
         };

@@ -107,7 +107,7 @@ public static class Parts
                 if (combat.SlayerTasks is { } st)
                     foreach (var (master, m) in st.ActiveMasters)
                         if (m.CurrentTask is { } en && combat.Areas.SelectedEnemy == en)
-                        { w.WriteString("slayer", $"{master.DisplayName.Text}: {Math.Max(0, m.TaskLength - m.TaskProgress)} {en.DisplayName.Text} left"); break; }
+                        { w.WriteString("slayer", $"{master.DisplayName.Text}：剩余 {Math.Max(0, m.TaskLength - m.TaskProgress)} 只 {en.DisplayName.Text}"); break; }
             }
             catch { }
             w.WriteEndObject();

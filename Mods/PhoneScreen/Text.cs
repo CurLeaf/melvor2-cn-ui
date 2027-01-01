@@ -187,6 +187,7 @@ internal static class Text
         ["Stopped: {0}"] = "已停止：{0}",
         ["Recovering"] = "恢复中",
         ["Hunting"] = "狩猎中",
+        ["Resting"] = "休息中",
         ["Idle"] = "空闲",
         ["{0} stopped: {1}"] = "{0} 已停止：{1}",
         ["The bank is full."] = "仓库已满。",

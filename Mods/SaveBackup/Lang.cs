@@ -1,42 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using Godot;
 
 namespace SaveBackup;
 
 /// <summary>
 /// Simplified Chinese (zh-CN) for Save BackUp's log messages. The key is the English text exactly as the code
-/// writes it; English is the fallback for anything missing. The mod has no window; path and error messages keep
-/// the original file and folder names. Chinese is shown when the game's locale is Simplified or Traditional Chinese.
+/// writes it; English is only the fallback for a missing entry. The mod has no window; path and error messages keep
+/// the original file and folder names. Messages are always shown in Simplified Chinese.
 /// </summary>
 public static class Lang
 {
-    /// <summary>Tests can force a locale; null reads the game's own locale.</summary>
-    static string? s_locale;
+    /// <summary>Always true: messages are fixed to Simplified Chinese.</summary>
+    public static bool IsChinese => true;
 
-    static string Locale
-    {
-        get
-        {
-            if (s_locale != null) return s_locale;
-            try { return TranslationServer.GetLocale() ?? ""; }
-            catch { return ""; }
-        }
-    }
-
-    /// <summary>The game's locale is Simplified or Traditional Chinese.</summary>
-    public static bool IsChinese
-    {
-        get
-        {
-            string l = Locale.Replace('-', '_').ToLowerInvariant();
-            return l.StartsWith("zh");
-        }
-    }
-
-    /// <summary>For tests: force a locale, or null to read the game's own.</summary>
-    public static void SetLocale(string? locale) => s_locale = locale;
+    /// <summary>Kept for callers and old tests; the language no longer changes.</summary>
+    public static void SetLocale(string? locale) { }
 
     public static readonly Dictionary<string, string> Zh = new(StringComparer.Ordinal)
     {

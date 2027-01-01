@@ -41,11 +41,11 @@ public class CheatMenuMod : IMod
             {
                 if (GameAccess.CurrentGame is { IsSaveLoaded: true } game) Engine.Bind(game);
             }
-            catch (System.Exception e) { ctx.Log("Could not apply the settings early: " + e.Message); }
+            catch (System.Exception e) { ctx.Log("无法提前应用设置：" + e.Message); }
         };
         GameSpeed.Tree = ctx.Tree;
         ctx.Tree.PhysicsFrame += GameSpeed.OnPhysicsFrame;
-        ctx.Log($"Ready. Press {Key.Spoken} while a character is open.");
+        ctx.Log($"已就绪。打开角色后按 {Key.Spoken} 打开修改器菜单。");
     }
 
     void Tick()
@@ -76,11 +76,11 @@ public class CheatMenuMod : IMod
         Game? game = GameAccess.CurrentGame;
         if (game is not { IsSaveLoaded: true })
         {
-            _ctx.Log("Cheat Menu: open a character first (the menu does not work on the main menu).");
+            _ctx.Log("修改器菜单：请先打开一个角色（主菜单中无法使用）。");
             return;
         }
         Engine.Bind(game);
-        // "Auto" and the game's language was changed since the window was built: build it again in the new one.
+        // (the window is fixed to Simplified Chinese; this guard is kept for any old menu built before a rebuild)
         if (_menu != null && _menu.BuiltIn != Lang.Active) { _menu.Dispose(); _menu = null; }
         _menu ??= NewMenu();
         _menu.Show(game);
@@ -93,7 +93,7 @@ public class CheatMenuMod : IMod
         return menu;
     }
 
-    /// <summary>Another language: the window is built again in it, on the same page.</summary>
+    /// <summary>Kept for compatibility: the window always stays in Simplified Chinese.</summary>
     public void SetLanguage(string code)
     {
         Lang.Set(code);
@@ -107,6 +107,6 @@ public class CheatMenuMod : IMod
             _menu.Show(game);
             _menu.ShowPage(page);
         }
-        _ctx.Log($"Language: {code} (shown in {Lang.Active}).");
+        _ctx.Log($"界面语言固定为简体中文（已忽略语言切换请求：{code}）。");
     }
 }

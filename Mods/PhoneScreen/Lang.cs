@@ -6,10 +6,10 @@ using Godot;
 namespace PhoneScreen;
 
 /// <summary>
-/// The Phone Screen's words in the player's language: Simplified Chinese (zh-CN) from Text.cs, or another language
-/// file in lang/ next to the mod when the Action Queue reads those. English is the key and the fallback for anything
-/// missing or wrong, so an older or partial table never breaks the page or the window. The game's own names (items,
-/// skills, monsters, areas) stay as the game writes them.
+/// The Phone Screen's words, shown only in Simplified Chinese: zh-CN from Text.cs, or lang/zh-CN.json when it is next
+/// to the mod. English is only the internal key and the last-resort fallback for a missing entry, so an incomplete
+/// table never breaks the page or the window. The game's own names (items, skills, monsters, areas) stay as the game
+/// writes them.
 /// </summary>
 internal static class Zh
 {
@@ -25,12 +25,10 @@ internal static class Zh
     /// <summary>True when the folder holds lang/zh-CN.json: the page and window use that file.</summary>
     public static bool Packed => s_packed != null;
 
-    /// <summary>False: English (as the player asked for it).</summary>
+    /// <summary>Always true: the page and window are fixed to Simplified Chinese.</summary>
     public static bool On = true;
 
-    static string ChoiceFile => System.IO.Path.Combine(Dir, "language.txt");
-
-    /// <summary>Reads language.txt, or lang/zh-CN.json when the mod comes with the language files.</summary>
+    /// <summary>Loads lang/zh-CN.json when present beside the built-in table; ignores the game language and language.txt.</summary>
     public static void Load()
     {
         s_packed = null;
@@ -50,43 +48,34 @@ internal static class Zh
             }
             catch (Exception) { s_packed = null; }
         }
-        if (!System.IO.File.Exists(ChoiceFile))
-        {
-            try { On = (TranslationServer.GetLocale() ?? "").Replace('-', '_').ToLowerInvariant().StartsWith("zh"); }
-            catch { On = false; }
-            if (On && !System.IO.File.Exists(json)) On = true;
-            return;
-        }
-        try { On = System.IO.File.ReadAllText(ChoiceFile).Trim().StartsWith("zh", StringComparison.OrdinalIgnoreCase); }
-        catch { On = false; }
+        On = true;
     }
 
-    /// <summary>The chosen language ("zh-CN" or "en"); the language files see the choice too.</summary>
-    public static string CodeNow => On ? Code : "en";
+    /// <summary>The fixed language code ("zh-CN").</summary>
+    public static string CodeNow => Code;
 
-    /// <summary>"zh-CN" for the language files, or "" when this mod is shown in English.</summary>
-    public static string Pick => On ? Code : "";
+    /// <summary>The fixed language code for the page and other mods ("zh-CN").</summary>
+    public static string Pick => Code;
 
-    /// <summary>Turns Chinese on or off and keeps the choice for this mod (language.txt).</summary>
+    /// <summary>Kept for compatibility: Chinese cannot be switched off any more.</summary>
     public static void Choose(bool on)
     {
-        On = on;
-        try { System.IO.File.WriteAllText(ChoiceFile, on ? Code : "en"); } catch (Exception) { }
+        On = true;
     }
 
-    /// <summary>The text in the player's language, or the English given when there is no translation.</summary>
-    public static string T(string en) => On && Src().TryGetValue(en, out string? text) ? text : en;
+    /// <summary>The Chinese text, or the given English key when the table has no entry.</summary>
+    public static string T(string en) => Src().TryGetValue(en, out string? text) ? text : en;
 
     /// <summary>A sentence with places: {0}, {1} (see the Text.cs tables).</summary>
     public static string F(string en, params object?[] args) => string.Format(CultureInfo.InvariantCulture, T(en), args);
 
     /// <summary>A skill name ("Woodcutting") in Chinese.</summary>
-    public static string Skill(string en) => On && s_skills.TryGetValue(en, out string? text) ? text : en;
+    public static string Skill(string en) => s_skills.TryGetValue(en, out string? text) ? text : en;
 
     /// <summary>A Farming plot's name ("Plot 1" -> "地块 1"), the other names as the game writes them.</summary>
     public static string PlotName(string en)
     {
-        if (!On || !en.StartsWith("Plot ", StringComparison.Ordinal) || !int.TryParse(en[5..], out _)) return en;
+        if (!en.StartsWith("Plot ", StringComparison.Ordinal) || !int.TryParse(en[5..], out _)) return en;
         return "地块 " + en[5..];
     }
 
@@ -106,65 +95,20 @@ internal static class Zh
         return t;
     }
 
-    /// <summary>
-    /// The languages the Phone Screen window offers: the files next to the mod (lang/*.json) when there are any, plus
-    /// English and Chinese.
-    /// </summary>
+    /// <summary>The only language offered: Simplified Chinese.</summary>
     public static List<(string Code, string Name)> Languages()
-    {
-        var all = new List<(string Code, string Name)> { ("en", "English") };
-        try
-        {
-            string dir = System.IO.Path.Combine(Dir, "lang");
-            if (System.IO.Directory.Exists(dir))
-            {
-                foreach (string file in System.IO.Directory.GetFiles(dir, "*.json"))
-                {
-                    string code = System.IO.Path.GetFileNameWithoutExtension(file);
-                    if (code.Equals("en", StringComparison.OrdinalIgnoreCase)) continue;
-                    string name = code;
-                    try
-                    {
-                        using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(file));
-                        if (doc.RootElement.TryGetProperty("_meta", out var meta) && meta.TryGetProperty("name", out var nm) && nm.ValueKind == System.Text.Json.JsonValueKind.String) name = nm.GetString() ?? code;
-                    }
-                    catch (Exception) { }
-                    if (all.TrueForAll(l => l.Code != code)) all.Add((code, name));
-                }
-            }
-        }
-        catch (Exception) { }
-        if (all.TrueForAll(l => l.Code != Code)) all.Add((Code, Name));
-        return all;
-    }
+        => new List<(string, string)> { (Code, Name) };
 
-    /// <summary>Chooses the language shown: English, Chinese (from the table), or another language file through Action Queue's Lang.</summary>
+    /// <summary>Kept for compatibility: any requested code is ignored and Chinese stays.</summary>
     public static bool Use(string code)
     {
-        if (code == "en" || code == "") { On = false; return true; }
-        if (code == Code && !Packed) { On = true; return true; }
-        if (code == Code) { On = true; return true; }
-        // (a language file next to the mod: the Action Queue knows how to read those)
-        Type? queue = LangType();
-        try
-        {
-            object?[] args = { code, null };
-            if (queue != null && queue.GetMethod("Choose", new[] { typeof(string), typeof(string).MakeByRefType() })?.Invoke(null, args) is true) return true;
-        }
-        catch (Exception) { }
-        return false;
-    }
-
-    static Type? LangType()
-    {
-        foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
-            if (a.GetName().Name == "ActionQueue") return a.GetType("ActionQueue.Lang");
-        return null;
+        On = true;
+        return true;
     }
 
     /// <summary>
     /// The Phone Screen window's theme with Chinese fonts that draw the whole table (the game's own font has letters
-    /// only): English stays in the game's font first; Chinese falls back to a system font, then to whole-table fonts.
+    /// only): Chinese falls back to a system font, then to whole-table fonts.
     /// </summary>
     public static Theme ThemeFor(Theme theme)
     {

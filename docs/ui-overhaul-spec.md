@@ -12,7 +12,8 @@
   - 队列选项（空闲动作、整队停止条件、结束后继续）默认折叠并显示摘要，表格最小高度 150 保证展开时仍能完整看到 3 行；
   - 步骤表单的提交行（分道、取消编辑、添加/保存步骤）移到所有字段和“仅当”之后；计划表单的“将这些步骤添加到队列”移到选项与预览表之后；
   - 中英文文案同步更新，修正随布局变化的“上方/下方”方位描述；
-  - 预览壳支持 `--aq-state=empty|single|list|long|plan|saved`、`--aq-options=open|closed`、`--lang=zh|en`、`--aq-out=<后缀>`，用于可重复截图验收。
+  - 预览壳支持 `--aq-state=empty|single|list|long|plan|saved`、`--aq-options=open|closed`、`--aq-out=<后缀>`，用于可重复截图验收；`--lang` 参数仍接受但会被忽略（见下条）。
+- 2027-01-01 后续需求：启用的四个模组（PhoneScreen、CheatMenu、ActionQueue、SaveBackup）、Loader 与预览壳的界面固定为简体中文，移除语言下拉与英文示例投影；`Dev/TestHarness` 中依赖多语言切换的旧用例未在 macOS 运行，见本轮交付说明。
 - 已执行的验证（macOS）：
   - `bash scripts/preview-mac.sh --build-only` 通过（Loader、ActionQueue、CheatMenu、PhoneScreen、SaveBackup、Preview）；
   - 从 `main` 生成并目视检查了 `list / empty / single / long / plan / saved / en / open` 截图，命令退出码均为 0；

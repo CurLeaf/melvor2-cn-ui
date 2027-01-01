@@ -90,7 +90,7 @@ public class PhoneMod : IMod
         ctx.Log(Zh.F("Ready. Press {0} (or the Phone button) to start the phone screen.", _key.Spoken));
     }
 
-    /// <summary>Gives the page and the window the language picked in this mod (English or Chinese), or the language file next to the mod.</summary>
+    /// <summary>Gives the page and the window the fixed Simplified Chinese language code.</summary>
     public void ApplyLanguage()
     {
         Server.Page = Page.Html;

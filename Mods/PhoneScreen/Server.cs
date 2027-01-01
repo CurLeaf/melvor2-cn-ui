@@ -72,7 +72,7 @@ public sealed class Server
     /// <summary>The page, sent as it is (it carries its own styles and script).</summary>
     public string Page { get; set; } = "";
     /// <summary>The page's language ("zh-CN", or "" for English).</summary>
-    public string Language { get; set; } = "";
+    public string Language { get; set; } = "zh-CN";
 
     sealed class Session
     {
@@ -307,7 +307,7 @@ public sealed class Server
         {
             case ("GET", "/"):
             case ("GET", "/index.html"):
-                return new Reply(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(Page.Replace("__LANG__", System.Text.Json.JsonEncodedText.Encode(string.IsNullOrEmpty(Language) ? "en" : Language).ToString())),
+                return new Reply(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(Page.Replace("__LANG__", System.Text.Json.JsonEncodedText.Encode(string.IsNullOrEmpty(Language) ? "zh-CN" : Language).ToString())),
                      "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n");
             case ("GET", "/api/catalog"):
             {

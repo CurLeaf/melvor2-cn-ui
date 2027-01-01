@@ -11,21 +11,21 @@ using System.Text.RegularExpressions;
 namespace ActionQueue;
 
 /// <summary>
-/// The queue's words in the player's language (0.14.0). Every text in the code has a stable id with its English beside
-/// it: <c>Lang.T("state.paused", "paused")</c>. A language is a file <c>lang/xx.json</c> next to the mod. Whatever the
-/// file does not have, or has wrong (a {name} the English does not have, a broken entry), shows in English, so an older
-/// file never breaks a newer version. The game's own names (items, skills, monsters) stay as the game writes them.
+/// The queue's words, shown only in Simplified Chinese. Every text in the code has a stable id with its English beside
+/// it: <c>Lang.T("state.paused", "paused")</c>. The Chinese text lives in <c>lang/zh-CN.json</c> next to the mod.
+/// The English beside each id is only an internal key and a last-resort fallback for a missing entry; the window and
+/// messages are always built in Chinese, whatever the game's language or a leftover language.txt says. The game's own
+/// names (items, skills, monsters) stay as the game writes them.
 ///
 /// Texts with numbers or names in them are whole sentences with named places: <c>"until {amount:N0} {item} in the bank"</c>,
-/// so each language can put the words in its own order. A text that depends on a number has a form for each plural
-/// category of the language (Russian: one, few, many, other).
+/// so the Chinese text can put the words in its own order.
 ///
-/// The chosen language is a plain file, language.txt, next to the mod. The lookup never calls Godot and the language
-/// in use is swapped whole, so the queue's offline thread can use it too.
+/// The lookup never calls Godot and the language in use is swapped whole, so the queue's offline thread can use it too.
 /// </summary>
 public static class Lang
 {
     public const string English = "en";
+    const string Chinese = "zh-CN";
 
     sealed class Pack
     {
@@ -42,15 +42,14 @@ public static class Lang
     /// <summary>The mod's folder (set when the mod loads).</summary>
     public static string Dir = "";
     static string LangDir => Path.Combine(Dir, "lang");
-    static string ChoiceFile => Path.Combine(Dir, "language.txt");
 
-    /// <summary>The language in use ("en", or the name of its file without .json).</summary>
+    /// <summary>The language in use ("zh-CN").</summary>
     public static string Code => s_pack.Code;
-    /// <summary>The language in use, in its own words ("English", "Русский").</summary>
+    /// <summary>The language in use, in its own words ("简体中文").</summary>
     public static string Name => s_pack.Name;
     public static bool IsEnglish => s_pack.Code == English;
 
-    /// <summary>Raised after another language was chosen (on the main thread): windows and buttons build their words again.</summary>
+    /// <summary>Kept for callers that rebuild a window after language changes; the language is fixed to Chinese.</summary>
     public static event Action? Changed;
 
     /// <summary>Where a translation is wrong: written to the log once each, so a translator can find it.</summary>
@@ -205,51 +204,12 @@ public static class Lang
 
     // ---------------------------------------------------------------- the languages there are, and the choice
 
-    /// <summary>English, then every language file in lang/ that can be read (en.json is the English template, not a language).</summary>
+    /// <summary>The only language offered: Simplified Chinese.</summary>
     public static List<(string Code, string Name)> Available()
-    {
-        var all = new List<(string, string)> { (English, "English") };
-        try
-        {
-            if (Directory.Exists(LangDir))
-                foreach (string file in Directory.GetFiles(LangDir, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
-                {
-                    string code = Path.GetFileNameWithoutExtension(file);
-                    if (code.Equals(English, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (Read(code, out Pack? pack, out string why)) all.Add((code, pack!.Name));
-                    else Tell($"{code}.json could not be read, so it is not offered: {why}");
-                }
-        }
-        catch (Exception e) { Tell("the lang folder could not be read: " + e.Message); }
-        return all;
-    }
+        => new List<(string, string)> { (Chinese, "简体中文") };
 
-    /// <summary>Uses the language chosen last time (English when none was, or its file is gone).</summary>
-    public static void Load()
-    {
-        string code = English;
-        bool picked = false;
-        try
-        {
-            if (File.Exists(ChoiceFile))
-            {
-                code = File.ReadAllText(ChoiceFile).Trim();
-                picked = code != "";
-            }
-        }
-        catch { }
-        // A game in Chinese starts the queue in Simplified Chinese unless language.txt says otherwise.
-        if (!picked && GameIsChinese() && Read(Chinese, out _, out _)) code = Chinese;
-        Use(code, out _);
-    }
-
-    const string Chinese = "zh-CN";
-
-    static bool GameIsChinese()
-    {
-        try { return (Godot.TranslationServer.GetLocale() ?? "").Replace('-', '_').ToLowerInvariant().StartsWith("zh"); }
-        catch { return false; }
-    }
+    /// <summary>Loads the fixed Simplified Chinese pack, ignoring the game's language and any old language.txt.</summary>
+    public static void Load() => Use(Chinese, out _);
 
     /// <summary>Adds CJK fallback fonts to the queue's theme when Chinese is shown.</summary>
     public static Godot.Theme ThemeFor(Godot.Theme theme)
@@ -268,27 +228,20 @@ public static class Lang
         catch { return theme; }
     }
 
-    /// <summary>Chooses a language and keeps the choice. False (and English) when its file cannot be read: why says what is wrong.</summary>
+    /// <summary>The window is fixed to Simplified Chinese; any requested code reloads and keeps Chinese.</summary>
     public static bool Choose(string code, out string why)
     {
-        why = "";
-        if (code != "" && !code.Equals(English, StringComparison.OrdinalIgnoreCase) && !Read(code, out _, out why))
-        {
-            Tell($"{code}.json could not be used ({why}), so the language stays {s_pack.Name}");
-            return false;
-        }
-        Use(code, out why);
-        try { File.WriteAllText(ChoiceFile, s_pack.Code); } catch { }
+        bool ok = Use(Chinese, out why);
         Changed?.Invoke();
-        return true;
+        return ok;
     }
 
     static bool Use(string code, out string why)
     {
         why = "";
-        if (code == "" || code.Equals(English, StringComparison.OrdinalIgnoreCase)) { s_pack = new Pack(); return true; }
+        code = Chinese;
         if (Read(code, out Pack? pack, out why)) { s_pack = pack!; return true; }
-        Tell($"{code}.json could not be used ({why}), so the queue speaks English");
+        Tell($"{code}.json could not be used ({why}), so the queue falls back to its internal English keys");
         s_pack = new Pack();
         return false;
     }

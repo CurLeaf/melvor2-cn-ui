@@ -437,9 +437,11 @@ public static class Hotkeys
                 "Cheat Menu" => "修改器菜单",
                 "Debug Menu" => "调试菜单",
                 "One Style" => "单一流派",
+                "Facelift" => "界面美化",
+                "Save Backup" => "存档备份",
                 _ => w.Title,
             };
-            return title + "  (" + w.Mod + ")";
+            return title;
         }
 
         Control Row(ModWindow w)

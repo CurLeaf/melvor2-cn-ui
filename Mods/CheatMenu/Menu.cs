@@ -106,7 +106,6 @@ public sealed class Menu
         _character.VerticalAlignment = VerticalAlignment.Center;
         _character.SizeFlagsVertical = Control.SizeFlags.Fill;
         header.AddChild(_character);
-        header.AddChild(LanguagePick());
         header.AddChild(ResetAllButton());
         _close = MakeButton("Close  (F8)", Hide);
         _close.Text = CloseText;
@@ -128,7 +127,7 @@ public sealed class Menu
         _nav.AddThemeConstantOverride("separation", 3);
         sideColumn.AddChild(_nav);
         sideColumn.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
-        Label version = Style.Label("Cheat Menu " + (typeof(Menu).Assembly.GetName().Version?.ToString(3) ?? ""), Style.Muted, 12);
+        Label version = Style.Label("修改器菜单 " + (typeof(Menu).Assembly.GetName().Version?.ToString(3) ?? ""), Style.Muted, 12);
         version.HorizontalAlignment = HorizontalAlignment.Center;
         sideColumn.AddChild(version);
         side.AddChild(sideColumn);
@@ -315,35 +314,7 @@ public sealed class Menu
         return b;
     }
 
-    /// <summary>The language of the window. A change builds the window again in that language.</summary>
-    /// <summary>
-    /// The language list, with the word "Language" in front so it reads as a language choice. In another language
-    /// the English word follows in brackets, so a player who cannot read the window still finds the list. "Auto"
-    /// says which language it gives right now.
-    /// </summary>
-    Control LanguagePick()
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 8);
-        string word = T("Language");
-        Label label = Style.Label(Active == English ? word : $"{word} (\u2068Language\u2069)", Style.Muted, 15);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        label.SizeFlagsVertical = Control.SizeFlags.Fill;
-        row.AddChild(label);
-        var pick = new OptionButton
-        {
-            TooltipText = "Language / 语言 / 語言 / Idioma / Langue / اللغة / भाषा\nAuto: the game's own language when the menu has it, else English",
-            FitToLongestItem = true,
-        };
-        foreach ((string code, string name) in Choices)
-            pick.AddItem(code == Auto ? $"{T("Auto")} (\u2068{Current.Name}\u2069)" : name);
-        pick.Select(Math.Max(0, Array.FindIndex(Choices, c => c.Code == Choice)));
-        pick.ItemSelected += i => { if (Choices[i].Code != Choice) LanguageChosen?.Invoke(Choices[i].Code); };
-        row.AddChild(pick);
-        return row;
-    }
-
-    /// <summary>Raised when the player picks another language (the mod then builds a new window).</summary>
+    /// <summary>Kept so existing callers compile; the window no longer offers a language picker.</summary>
     public event Action<string>? LanguageChosen;
 
     /// <summary>The page on show (to open the new window on the same page).</summary>

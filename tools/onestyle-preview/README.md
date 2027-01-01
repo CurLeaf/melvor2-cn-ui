@@ -5,9 +5,9 @@
 
 | 切换栏名称 | 窗口 | 来源 |
 |---|---|---|
-| ActionQueue | 动作队列 | `Mods/ActionQueue/QueueWindow.cs` |
-| CheatMenu | 修改器菜单 | `Mods/CheatMenu/Menu.cs` |
-| Mods | 模组管理主面板 | `Loader/` 的 `Hotkeys` + `MenuView` |
+| 动作队列 | 动作队列 | `Mods/ActionQueue/QueueWindow.cs` |
+| 修改器菜单 | 修改器菜单 | `Mods/CheatMenu/Menu.cs` |
+| 模组管理 | 模组管理主面板 | `Loader/` 的 `Hotkeys` + `MenuView` |
 
 未启用的模组（OneStyle、BulkSell、Multitask、Facelift 等）源码仍在仓库，但预览壳不再加载它们；如需重新启用，在 `tools/onestyle-preview/Preview.cs` 的 `_names` 与 `Preview.csproj` 中加回。
 
@@ -48,6 +48,7 @@ bash scripts/install-preview-app-mac.sh --no-dock    # 只安装/更新应用，
 
 - 交互运行时窗口会按 1300x1000 设计稿等比放大到屏幕可用区域（最高 2 倍物理像素）并居中，整张画布（窗口、字号、顶部栏）随窗口大小保持等比缩放；`--shots` 固定输出 1300x1000 的干净截图（不含预览切换栏），保存到 `tools/onestyle-preview/shots/preview-{actionqueue,cheatmenu,mods}.png`（该目录已加入 `.gitignore`，不会污染仓库）。
 - 预览直接实例化各模组的真实 C# 窗口类，字号/配色/圆角/排版全部来自模组源码本身；与 Linux 参考截图相比，除平台字体光栅化差异外窗口样式一致。
+- 界面固定为简体中文，不随游戏语言变化；`--lang=...` 仅为兼容旧命令而接受，会被忽略，不会切换语言。
 - 独立预览不启动游戏逻辑，窗口内数据为空（不会读存档），适合看布局/文案/配色；需要真实数据的交互（如批量出售列表、特效）请进游戏验证。
 - ActionQueue 窗口原生最小宽度约 2325px（Linux 旧截图在 1300 宽下被裁切、还叠着 Facelift）。macOS 预览里只缩放它的 holder 容器使其在 1300x1000 设计画布内完整可见（全屏遮罩不缩放），再随窗口等比放大显示。
 - Loader 的 Mods 主面板由预览壳用反射初始化 `Hotkeys` 后打开，只注册当前启用的窗口条目（模组名、标题、默认键同各模组的 `WindowKey`）：手机端 (PhoneScreen) F2、动作队列 (ActionQueue) F6、修改器菜单 (CheatMenu) F8、此菜单 F1。存档备份没有窗口和快捷键，因此不出现在列表。预览每帧调用 `Hotkeys.OnFrame`，因此菜单行按钮（打开、改快捷键的按键捕获、停用、重置所有快捷键）和 F1/F2/F6/F8 快捷键都走真实 Loader 代码；手机端没有独立预览页，其「打开」按钮与 F2 触发后只会关闭菜单、不显示窗口。

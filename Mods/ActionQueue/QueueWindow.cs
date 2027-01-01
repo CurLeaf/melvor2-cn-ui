@@ -194,8 +194,6 @@ public sealed partial class QueueWindow
 
     // The third face of the card: queues kept under a name, and share codes.
     readonly Button _savedMode = new() { Text = Lang.T("window.saved_queues", "Saved queues"), ToggleMode = true };
-    /// <summary>The queue's language (0.14.0): shown only when a language file is next to the mod.</summary>
-    readonly OptionButton _language = new() { FitToLongestItem = true };
     readonly VBoxContainer _savedForm = new() { Visible = false };
     readonly LineEdit _presetName = new() { PlaceholderText = Lang.T("window.name_e_g_smithing_day", "Name, e.g. Smithing day"), CustomMinimumSize = new Vector2(260, 0), MaxLength = 40 };
     readonly LineEdit _code = new() { PlaceholderText = Lang.T("window.share_code_aq", "Share code (AQ1:...)"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClearButtonEnabled = true };
@@ -287,10 +285,6 @@ public sealed partial class QueueWindow
         brand.AddChild(hint);
         header.AddChild(brand);
         header.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        _language.TooltipText = Lang.T("window.language_queue_window_messages_names", "The language of the queue's window and messages. Names that come from the game stay as the game writes them.");
-        _language.ItemSelected += LanguagePicked;
-        header.AddChild(_language);
-        FillLanguages();
         StyleBoxFlat go = GoBox(accent: false);
         _run.AddThemeStyleboxOverride("normal", go);
         _run.AddThemeStyleboxOverride("hover", GoBox(accent: false, hover: true));
@@ -1403,7 +1397,6 @@ public sealed partial class QueueWindow
 
     public void Show(Game game)
     {
-        FillLanguages();   // (a language file may have been put next to the mod meanwhile)
         _toolsFor = "";    // (the counts in the toolbelt item lists are made again)
         if (!ReferenceEquals(_game, game))
         {
@@ -1463,46 +1456,9 @@ public sealed partial class QueueWindow
         _layer.Visible = true;
     }
 
-    /// <summary>The languages there are (English and the files in lang/); the list shows only when there is a choice.</summary>
-    void FillLanguages()
-    {
-        var all = Lang.Available();
-        _language.Clear();
-        foreach ((string code, string name) in all)
-        {
-            _language.AddItem(name);
-            _language.SetItemMetadata(_language.ItemCount - 1, code);
-        }
-        int at = all.FindIndex(l => l.Code == Lang.Code);
-        _language.Select(at < 0 ? 0 : at);
-        _language.Visible = all.Count > 1;
-    }
-
-    void LanguagePicked(long index)
-    {
-        string code = _language.GetItemMetadata((int)index).AsString();
-        if (code == Lang.Code) return;
-        if (_editing != null)
-        {
-            FillLanguages();
-            _status.Text = Lang.T("window.language.finish_editing", "Save or cancel the step you are editing first, then choose the language.");
-            return;
-        }
-        // (the mod builds a new window in the new words once this one has said so)
-        if (!Lang.Choose(code, out string why))
-        {
-            FillLanguages();
-            _status.Text = Lang.F("window.language.cannot_use", "That language file could not be used: {why}", ("why", why));
-        }
-    }
-
-    /// <summary>For tests: the languages the list offers ("" when it is hidden), and choosing one as a click does.</summary>
-    public List<string> LanguagesShown => _language.Visible ? Enumerable.Range(0, _language.ItemCount).Select(i => _language.GetItemText(i)).ToList() : new List<string>();
-    public void ChooseLanguage(string code)
-    {
-        for (int i = 0; i < _language.ItemCount; i++)
-            if (_language.GetItemMetadata(i).AsString() == code) { _language.Select(i); LanguagePicked(i); }
-    }
+    /// <summary>For tests: no language list is shown; the window is always Simplified Chinese.</summary>
+    public List<string> LanguagesShown => new List<string>();
+    public void ChooseLanguage(string code) { }
 
     /// <summary>Which of the three pages is open: 0 one step, 1 plan, 2 saved queues.</summary>
     public int Page => _planMode.ButtonPressed ? 1 : _savedMode.ButtonPressed ? 2 : 0;

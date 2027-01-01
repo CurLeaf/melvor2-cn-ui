@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using Godot;
 
@@ -13,12 +12,10 @@ public sealed record Language(
     string[] Fonts, bool RightToLeft = false);
 
 /// <summary>
-/// The language of the Cheat Menu window. The English text is the key: <see cref="T"/> looks it up in the table of
-/// the chosen language and falls back to English for anything not translated. Text with numbers or names in it is a
-/// whole format string ("{0} of {1} items shown"), so each language can put the words in its own order.
-///
-/// The choice ("auto" or a language code) is kept for every character in language.txt next to the mod. "auto"
-/// follows the game's own language when the window has it, English otherwise.
+/// The language of the Cheat Menu window, shown only in Simplified Chinese. The English text is the internal key:
+/// <see cref="T"/> looks it up in the Simplified Chinese table and only falls back to English if an entry is missing.
+/// Text with numbers or names in it is a whole format string ("{0} of {1} items shown"), so Chinese can put the
+/// words in its own order. The window ignores the game's language, language.txt and any old choice.
 /// </summary>
 public static class Lang
 {
@@ -45,24 +42,12 @@ public static class Lang
         new[] { (Auto, "Auto") }.Concat(Languages.Select(l => (l.Code, l.Name))).ToArray();
 
     public static string Dir = "";
-    static string FilePath => Path.Combine(Dir, "language.txt");
-    static string? s_choice;
 
-    /// <summary>What the player chose ("auto" until something else is chosen).</summary>
-    public static string Choice
-    {
-        get
-        {
-            if (s_choice != null) return s_choice;
-            try { s_choice = File.Exists(FilePath) ? File.ReadAllText(FilePath).Trim() : Auto; }
-            catch { s_choice = Auto; }
-            if (Array.FindIndex(Choices, c => c.Code == s_choice) < 0) s_choice = Auto;
-            return s_choice;
-        }
-    }
+    /// <summary>Kept for callers and tests: the choice is always Simplified Chinese.</summary>
+    public static string Choice => ChineseSimplified;
 
-    /// <summary>The language the window is shown in right now (a code from <see cref="Languages"/>).</summary>
-    public static string Active => Choice != Auto ? Choice : FromGame(GameLocale());
+    /// <summary>The language the window is shown in right now: always Simplified Chinese.</summary>
+    public static string Active => ChineseSimplified;
 
     /// <summary>The window's language for a game locale: the same language when the window has it, else English.</summary>
     public static string FromGame(string locale)
@@ -75,19 +60,11 @@ public static class Lang
         return English;
     }
 
-    static string GameLocale()
-    {
-        try { return TranslationServer.GetLocale(); }
-        catch { return "en"; }
-    }
-
-    public static Language Current => Languages.FirstOrDefault(l => l.Code == Active) ?? Languages[0];
+    public static Language Current => Languages.First(l => l.Code == ChineseSimplified);
 
     public static void Set(string code)
     {
-        if (Array.FindIndex(Choices, c => c.Code == code) < 0) code = Auto;
-        s_choice = code;
-        try { File.WriteAllText(FilePath, code); } catch { }
+        // (the window is fixed to Simplified Chinese; the request is ignored)
     }
 
     /// <summary>The text in the active language (the English text when it has no translation).</summary>

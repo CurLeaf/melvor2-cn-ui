@@ -22,7 +22,6 @@ public sealed class PhoneWindow
     public bool Visible => _layer.Visible;
     TextureRect? _qr;
     Label? _people, _link, _relay;
-    OptionButton? _language;
     Theme? _theme;
     string _qrFor = "";
 
@@ -58,7 +57,7 @@ public sealed class PhoneWindow
 
     public void Toggle() { if (Visible) Hide(); else Show(); }
 
-    /// <summary>The language was changed elsewhere: the window is rebuilt in the new words when it is open.</summary>
+    /// <summary>Rebuilds the window when it is open (kept for the mod after it loads language data).</summary>
     public void RefreshLanguage() { if (Visible) Build(); }
 
     public void Show()
@@ -98,30 +97,15 @@ public sealed class PhoneWindow
     public void Build()
     {
         foreach (Node n in _body.GetChildren()) { _body.RemoveChild(n); n.QueueFree(); }
-        _language = null;
         Server s = _mod.Server;
         var panel = (PanelContainer)_body.GetParent();
-        if (Zh.On)
-        {
-            _theme ??= Zh.ThemeFor(panel.Theme ?? ThemeDB.GetProjectTheme() ?? new Theme());
-            panel.Theme = _theme;
-        }
-        else if (_theme != null) panel.Theme = ThemeDB.GetProjectTheme();
+        _theme ??= Zh.ThemeFor(panel.Theme ?? ThemeDB.GetProjectTheme() ?? new Theme());
+        panel.Theme = _theme;
 
         var head = new HBoxContainer();
         var title = Look.Heading(Zh.T("Phone Screen"));
         title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         head.AddChild(title);
-        var langs = Zh.Languages();
-        if (langs.Count > 1)
-        {
-            _language = new OptionButton { FocusMode = Control.FocusModeEnum.None, TooltipText = Zh.T("Language of this mod's windows and phone page. Names that come from the game stay as the game writes them.") };
-            foreach (var (code, name) in langs) { _language.AddItem(name); _language.SetItemMetadata(_language.ItemCount - 1, code); }
-            int at = langs.FindIndex(l => l.Code == Zh.CodeNow);
-            _language.Select(at < 0 ? 0 : at);
-            _language.ItemSelected += i => { if (_language.GetItemMetadata((int)i).AsString() is { Length: > 0 } code) ChangeLanguage(code); };
-            head.AddChild(_language);
-        }
         Button close = Look.Push(Zh.T("Close"));
         close.Pressed += Hide;
         head.AddChild(close);
@@ -269,23 +253,6 @@ public sealed class PhoneWindow
         _body.AddChild(help);
         panel.AddThemeStyleboxOverride("panel", Look.Flat(new Color(0.090f, 0.082f, 0.072f, 0.98f), new Color(0.43f, 0.36f, 0.22f), 18, 16, 9));
         Tick();
-    }
-
-    void ChangeLanguage(string code)
-    {
-        if (!Zh.Use(code))
-        {
-            if (_language != null)
-            {
-                var langs = Zh.Languages();
-                int at = langs.FindIndex(l => l.Code == Zh.CodeNow);
-                _language.Select(at < 0 ? 0 : at);
-            }
-            return;
-        }
-        _mod.ApplyLanguage();
-        if (code == Zh.Code || code == "en") Zh.Choose(code == Zh.Code);
-        Build();
     }
 
     string RelayText()
