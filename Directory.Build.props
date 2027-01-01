@@ -7,9 +7,11 @@
     <MelvorRid Condition="'$(MelvorRid)' == '' and '$(MelvorPlatform)' == 'macos' and $([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) == 'Arm64'">osx-arm64</MelvorRid>
     <MelvorRid Condition="'$(MelvorRid)' == '' and '$(MelvorPlatform)' == 'macos'">osx-x64</MelvorRid>
     <MelvorRid Condition="'$(MelvorRid)' == ''">win-x64</MelvorRid>
-    <!-- 默认按本机布局：~/WorkSpace/mi2linux 下的便携游戏目录 -->
+    <!-- 默认按本机布局：macOS 优先用 Steam 安装目录里的游戏数据，其余沿用 ~/WorkSpace/mi2linux 便携目录 -->
+    <MelvorGameDataArch Condition="'$(MelvorRid)' == 'osx-arm64'">arm64</MelvorGameDataArch>
+    <MelvorGameDataArch Condition="'$(MelvorGameDataArch)' == ''">x86_64</MelvorGameDataArch>
+    <MelvorGameData Condition="'$(MelvorGameData)' == '' and '$(MelvorPlatform)' == 'macos'">$(HOME)/Library/Application Support/Steam/steamapps/common/Melvor Idle 2/Melvor2.app/Contents/Resources/data_GamesByMalcs.Melvor2_macos_$(MelvorGameDataArch)</MelvorGameData>
     <MelvorGameData Condition="'$(MelvorGameData)' == ''">$(HOME)/WorkSpace/mi2linux/data_GamesByMalcs.Melvor2_$(MelvorPlatform)_x86_64</MelvorGameData>
-    <MelvorGameData Condition="'$(MelvorGameData)' != '' and '$(MelvorPlatform)' == 'macos'">$(MSBuildThisFileDirectory)..\..\mi2linux\data_GamesByMalcs.Melvor2_$(MelvorPlatform)_arm64</MelvorGameData>
     <MelvorLoaderDir Condition="'$(MelvorLoaderDir)' == ''">$(MSBuildThisFileDirectory)Loader\bin\Release\net10.0\$(MelvorRid)</MelvorLoaderDir>
   </PropertyGroup>
 </Project>

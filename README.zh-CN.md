@@ -16,6 +16,8 @@
 | `ModdersKit/` | 模组开发指南与示例 |
 | `Dev/` | 测试与数据工具 |
 
+**当前启用的模组组合**：手机端（PhoneScreen）+ 修改器菜单（CheatMenu）+ 动作队列（ActionQueue）+ 存档备份（SaveBackup）。其余模组（OneStyle、BulkSell、Multitask、Facelift、DebugMenu 等）源码仍保留在 `Mods/`，但预览壳不再加载；真实游戏目录的部署范围由实际放入 `mods/` 的 DLL 决定。
+
 ## 前置条件
 
 - .NET 10 SDK（本机：`~/.dotnet/dotnet`，加入 PATH 后用 `dotnet`）
@@ -49,13 +51,41 @@
 
 ## 离线界面预览（不启动游戏本体）
 
+### macOS（一键预览环境）
+
+前置：
+- .NET 10 SDK：`~/.dotnet/dotnet`（或 `DOTNET=/path/to/dotnet`）
+- Godot 4.8 mono（macOS arm64）：`~/WorkSpace/tools/Godot_mono.app/Contents/MacOS/Godot`（或 `GODOT=/path/to/Godot`）
+- 游戏脚本 DLL：Steam 安装目录里的 `Melvor2.app/Contents/Resources/data_GamesByMalcs.Melvor2_macos_arm64/`；`Directory.Build.props` 默认取这个路径，换了位置可用 `-p:MelvorGameData=/path/to/data_...` 覆盖
+
+```bash
+bash scripts/preview-mac.sh                       # 编译 Loader + 相关模组 + 预览壳，然后打开交互预览
+bash scripts/preview-mac.sh --window=ActionQueue  # 直接显示指定窗口（ActionQueue/CheatMenu/Mods）
+bash scripts/preview-mac.sh --shots               # 依次截图 3 个可见窗口到 tools/onestyle-preview/shots/ 后自动退出
+bash scripts/preview-mac.sh --no-build            # 未改代码时跳过编译直接启动
+```
+
+#### 程序坞一键入口
+
+```bash
+bash scripts/install-preview-app-mac.sh              # 封装「模组界面预览.app」到 ~/Applications，并加入程序坞
+bash scripts/install-preview-app-mac.sh --no-dock    # 只安装/更新应用，不修改程序坞
+```
+
+点击程序坞里的「模组界面预览」即可使用：它会先增量编译 Loader、相关模组和预览壳，再启动内嵌的 Godot 4.8 mono 打开交互预览。启动日志在 `~/Library/Logs/MelvorModPreview/preview.log`。应用包内嵌一份 Godot 运行时（约 210 MB），并记录当前仓库与 dotnet 路径；移动仓库或更换 dotnet 安装位置后，重新运行安装脚本即可。重复安装只更新应用包，不会重复添加程序坞项；修改前的 Dock 配置备份在 `~/Library/Application Support/MelvorModPreview/`。
+
+窗口打开后：`Tab` / `←` `→` 切换，`1`–`3` 直达，`F12` 保存当前窗口截图到 `tools/onestyle-preview/shots/`，`H` 显示/隐藏顶部切换栏。交互窗口会自动收敛到屏幕可用区域；`--shots` 固定输出 1300x1000 的干净截图（不含预览工具条）。
+预览只加载当前启用组合里可见的窗口类（ActionQueue、CheatMenu 和 Loader 的 Mods 主面板；手机端是浏览器页面、存档备份没有窗口），不启动 Melvor 游戏逻辑、不读存档；Mods 总览只注册手机端 F2、动作队列 F6、修改器菜单 F8 和此菜单 F1。改完 `Mods/<Mod>/*.cs` 重新运行脚本即可看到改动。
+注：ActionQueue 窗口原生最小宽度约 2325px，在 1300 宽的预览里会等比缩小到完整可见（不再被裁切）；需要 1:1 看，可用 `RESOLUTION=2400x1400 bash scripts/preview-mac.sh --window=ActionQueue` 或直接拖大窗口。
+
+### Linux（旧脚本）
+
 ```bash
 bash scripts/preview-onestyle.sh
 ```
 
-用 Godot 4.8 mono 独立加载真实的 `OneStyle.ClassWindow` C# 类并截图，
-不启动 Melvor 主流程、不读存档；截图输出到 `docs/preview/preview-{class,elites,settings}.png`。
-改完 `Mods/OneStyle/*.cs` 后重跑这条命令即可看到真实界面。详见 [tools/onestyle-preview/README.md](tools/onestyle-preview/README.md)。
+脚本会编译当前启用的四个模组与预览壳，用 Godot 4.8 mono 以 `--shots` 模式运行已经裁剪为 3 个可见窗口的预览，
+不启动 Melvor 主流程、不读存档；截图由预览写到 `tools/onestyle-preview/shots/preview-{actionqueue,cheatmenu,mods}.png`，再复制到 `docs/preview/`。macOS 上请直接用上面的 `scripts/preview-mac.sh`。详见 [tools/onestyle-preview/README.md](tools/onestyle-preview/README.md)。
 
 ## 回滚
 
@@ -65,4 +95,5 @@ bash scripts/preview-onestyle.sh
 
 ## 热键
 
-F1 Mods 菜单 · F8 Cheat Menu · F6 Action Queue · F5 Multitask · F7 Bulk Sell · F2 Phone Screen · F9 Debug
+当前启用组合的热键：F1 Mods 总览 · F6 Action Queue · F8 Cheat Menu · F2 Phone Screen（存档备份无热键）。
+未启用的旧模组（Multitask F5、Bulk Sell F7、Debug F9 等）源码保留，但不在当前启用组合与预览中。

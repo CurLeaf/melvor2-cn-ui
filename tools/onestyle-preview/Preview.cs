@@ -1,24 +1,43 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
-using OneStyle;
 using ActionQueue;
-using BulkSell;
 using CheatMenu;
-using Multitask;
 using MelvorModLoader;
 
 public partial class Preview : Node
 {
-    readonly string[] _names = { "OneStyle", "ActionQueue", "BulkSell", "CheatMenu", "Multitask", "Mods", "Facelift" };
-    readonly List<CanvasLayer> _layers = new();
+    // 当前启用的模组组合：手机端(PhoneScreen) + 修改器菜单(CheatMenu) + 动作队列(ActionQueue) + 存档备份(SaveBackup)。
+    // 手机端是浏览器页面、存档备份没有窗口，因此预览里可见的窗口只有下面三个；存档备份仍保留在游戏 mods 目录中。
+    const int QueueIndex = 0;
+    const int CheatIndex = 1;
+    const int ModsIndex = 2;
+    // Index order is also the top-bar button order.
+    readonly string[] _names = { "ActionQueue", "CheatMenu", "Mods" };
+    readonly string[] _nodeNames = { "ActionQueue", "CheatMenu", "MelvorModLoaderMods" };
+    readonly string[] _shotFiles = { "preview-actionqueue.png", "preview-cheatmenu.png", "preview-mods.png" };
+    readonly CanvasLayer?[] _layers = new CanvasLayer?[3];
+    QueueWindow? _queue;
+    Control? _queueHolder;
+    CanvasLayer? _bar;
+    readonly List<Button> _tabs = new();
     int _index;
     int _frames;
+    bool _shots;
+    string? _wanted;
+    int _layerRetries;
+    System.Reflection.MethodInfo? _hotkeysFrame;
 
     public override void _Ready()
     {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--shots") _shots = true;
+            else if (arg.StartsWith("--window=", StringComparison.OrdinalIgnoreCase)) _wanted = arg["--window=".Length..];
+        }
+        if (!_shots) FitWindowToScreen();
         TranslationServer.SetLocale("zh_CN");
-        Localize.SetLocale("zh_CN");
         CallDeferred(nameof(OpenWindows));
     }
 
@@ -26,28 +45,8 @@ public partial class Preview : Node
     {
         try
         {
-            string modDir = ProjectSettings.GlobalizePath("../../Mods/OneStyle");
-            Elites.LoadInfo(modDir);
-            Tuning.Dir = modDir;
-            Tuning.Load();
-
-            var one = new ClassWindow(GetTree());
-            one.Show();
-            _layers.Add(GetTree().Root.GetNode<CanvasLayer>("OneStyle"));
-            var q = new QueueWindow(GetTree());
-            var qLayer = GetTree().Root.GetNode<CanvasLayer>("ActionQueue");
-            _layers.Add(qLayer);
-            // ActionQueue 的 Place() 依赖根视口尺寸：手动居中
-            qLayer.Visible = true;
-
-            CallDeferred(nameof(CenterQueue));
-            var b = new BulkSell.Window(GetTree());
-            _layers.Add(GetTree().Root.GetNode<CanvasLayer>("BulkSell"));
-            var c = new Menu(GetTree());
-            _layers.Add(GetTree().Root.GetNode<CanvasLayer>("CheatMenu"));
-            var m = new SlotWindow(GetTree());
-            _layers.Add(GetTree().Root.GetNode<CanvasLayer>("Multitask"));
-            _layers.Add(GetTree().Root.GetNodeOrNull<CanvasLayer>("MelvorModLoaderMods") ?? new CanvasLayer());
+            _queue = new QueueWindow(GetTree());
+            _ = new CheatMenu.Menu(GetTree());
 
             // Loader 主面板（模组管理）
             try
@@ -61,115 +60,258 @@ public partial class Preview : Node
                 if (add != null)
                 {
                     object Kc(Godot.Key k) => System.Activator.CreateInstance(add.GetParameters()[3].ParameterType, k, false, false, false)!;
-                    add.Invoke(null, new object[] { "ActionQueue", "Action Queue", (Action)(() => { }), Kc(Godot.Key.F6) });
-                    add.Invoke(null, new object[] { "CheatMenu", "Cheat Menu", (Action)(() => { }), Kc(Godot.Key.F8) });
-                    add.Invoke(null, new object[] { "Multitask", "Multitask", (Action)(() => { }), Kc(Godot.Key.F5) });
-                    add.Invoke(null, new object[] { "BulkSell", "Bulk Sell", (Action)(() => { }), Kc(Godot.Key.F7) });
+                    // 只注册当前启用的模组；存档备份没有窗口和快捷键，因此不出现在列表里。
+                    // 手机端是浏览器页面，预览里没有对应窗口，F2/“打开”只关闭菜单。
                     add.Invoke(null, new object[] { "PhoneScreen", "Phone Screen", (Action)(() => { }), Kc(Godot.Key.F2) });
+                    add.Invoke(null, new object[] { "ActionQueue", "Action Queue", (Action)(() => ShowWindow(QueueIndex)), Kc(Godot.Key.F6) });
+                    add.Invoke(null, new object[] { "CheatMenu", "Cheat Menu", (Action)(() => ShowWindow(CheatIndex)), Kc(Godot.Key.F8) });
                 }
+                _hotkeysFrame = typeof(Hotkeys).GetMethod("OnFrame", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
                 Hotkeys.ToggleMenu();
                 GD.Print("menu opened");
             }
             catch (Exception ex) { GD.PrintErr("menu: " + ex); }
 
-            // Facelift 开关窗口（internal，用反射实例化）
-            try
-            {
-                var fac = typeof(OneStyle.ClassWindow).Assembly; // unrelated; use loaded assembly
-                var flAsm = System.Reflection.Assembly.Load("Facelift");
-                var facMod = flAsm.GetType("Facelift.FaceliftMod")!;
-                var flMod = System.Activator.CreateInstance(facMod)!;
-                // 不调用 Set：Save() 依赖 _settingsPath（游戏上下文）；直接显示默认设置窗口
-                _ = facMod.GetProperty("Settings")!.GetValue(flMod);
-                var restylerType = flAsm.GetType("Facelift.Restyler")!;
-                var restyler = System.Activator.CreateInstance(restylerType, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, new object[] { (Action<string>)(_ => { }) }, null)!;
-                facMod.GetField("_look", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(flMod, restyler);
-                var swType = flAsm.GetType("Facelift.SettingsWindow")!;
-                var sw = System.Activator.CreateInstance(swType, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, new object[] { flMod }, null)!;
-                var toggle = swType.GetMethod("Toggle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
-                toggle.Invoke(sw, new object[] { GetTree() });
-                var flLayer = GetTree().Root.GetNodeOrNull<CanvasLayer>("Facelift");
-                if (flLayer != null) _layers.Add(flLayer);
-                GD.Print("facelift window opened");
-            }
-            catch (Exception ex) { GD.PrintErr("facelift: " + ex); }
-
-            // 顶部切换栏：点击或按 Tab 切换窗口
+            // 顶部切换栏：点击、按 Tab/←→ 或数字键 1-3 切换窗口；F12 保存当前窗口截图
             var bar = new CanvasLayer { Layer = 300 };
+            _bar = bar;
+            bar.Visible = !_shots;   // 截图为干净的 1:1 画面，不含预览工具条
             GetTree().Root.AddChild(bar);
+            var barPanel = new PanelContainer();
+            bar.AddChild(barPanel);
+            barPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+            var barStyle = new StyleBoxFlat
+            {
+                BgColor = new Color(0.075f, 0.082f, 0.102f, 0.96f),
+                BorderColor = new Color(0.165f, 0.176f, 0.204f),
+                BorderWidthBottom = 1,
+                ContentMarginLeft = 12,
+                ContentMarginRight = 12,
+                ContentMarginTop = 6,
+                ContentMarginBottom = 6,
+            };
+            barPanel.AddThemeStyleboxOverride("panel", barStyle);
             var hb = new HBoxContainer();
-            hb.Position = new Vector2(12, 8);
-            bar.AddChild(hb);
+            hb.AddThemeConstantOverride("separation", 6);
+            barPanel.AddChild(hb);
+            var brand = new Label { Text = "模组界面预览" };
+            brand.AddThemeColorOverride("font_color", new Color(0.78f, 0.61f, 0.25f));
+            brand.AddThemeConstantOverride("outline_size", 0);
+            hb.AddChild(brand);
             for (int i = 0; i < _names.Length; i++)
             {
                 int idx = i;
-                var btn = new Button { Text = _names[i] };
+                var btn = new Button { Text = _names[i], FocusMode = Control.FocusModeEnum.None, TooltipText = $"快捷键 {i + 1}" };
+                StyleButton(btn);
                 btn.Pressed += () => ShowWindow(idx);
                 hb.AddChild(btn);
+                _tabs.Add(btn);
             }
-            CallDeferred(nameof(AddMenuLayer));
-            ShowWindow(0);
+            var spacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            hb.AddChild(spacer);
+            var hint = new Label { Text = $"Tab / ←→ 切换 · 1-{_names.Length} 直达 · F12 截图 · H 隐藏栏" };
+            hint.AddThemeColorOverride("font_color", new Color(0.55f, 0.57f, 0.62f));
+            hb.AddChild(hint);
+
+            CollectLayers();
+            // 默认首屏显示「模组管理」总览弹窗（Mods 页），与游戏里点开 Mods / F1 看到的界面一致。
+            int initial = Array.IndexOf(_names, "Mods");
+            if (_wanted != null)
+            {
+                int found = Array.FindIndex(_names, n => string.Equals(n, _wanted, StringComparison.OrdinalIgnoreCase));
+                if (found >= 0) initial = found;
+                else GD.PrintErr("unknown --window: " + _wanted + " (use " + string.Join(", ", _names) + ")");
+            }
+            ShowWindow(initial);
             GD.Print("windows created");
         }
         catch (Exception e) { GD.PrintErr(e); }
     }
 
-    void AddMenuLayer()
+    void CollectLayers()
     {
-        var menuLayer = GetTree().Root.GetNodeOrNull<CanvasLayer>("MelvorModLoaderMods");
-        if (menuLayer != null && _layers.Count == 6 && _layers[5] != menuLayer) { _layers[5] = menuLayer; }
-    }
-
-    void CenterQueue()
-    {
-        // ActionQueue 面板在空数据时最小宽度较大，按视口缩放并居中
-        var layer = _layers[1];
-        foreach (Node n in layer.GetChildren())
+        for (int i = 0; i < _nodeNames.Length; i++)
         {
-            if (n is not Control host) continue;
-            foreach (Node c in host.GetChildren())
-            {
-                if (c is Control panel)
-                {
-                    Vector2 sz = panel.Size;
-                    float scale = Math.Min(1f, 1250f / Math.Max(1f, sz.X));
-                    layer.Scale = new Vector2(scale, scale);
-                    panel.PivotOffset = Vector2.Zero;
-                    panel.Scale = Vector2.One;
-                    panel.Position = new Vector2(25 / scale, 50 / scale);
-                    return;
-                }
-            }
+            if (_layers[i] != null && GodotObject.IsInstanceValid(_layers[i])) continue;
+            _layers[i] = GetTree().Root.GetNodeOrNull<CanvasLayer>(_nodeNames[i]);
         }
+        if (_layers.Any(l => l == null) && _layerRetries++ < 10) CallDeferred(nameof(CollectLayers));
     }
 
-    void HideModsMenu()
+    void SaveShot(int idx)
     {
-        if (_layers.Count > 5 && _layers[5] != null) _layers[5].Visible = false;
+        if (idx < 0 || idx >= _shotFiles.Length) return;
+        Image? img = GetViewport().GetTexture().GetImage();
+        if (img == null) return;
+        string dir = ProjectSettings.GlobalizePath("res://shots");
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        string path = dir + "/" + _shotFiles[idx];
+        Error err = img.SavePng(path);
+        if (err != Error.Ok) GD.PrintErr("screenshot failed: " + path + " (" + err + ")");
+        else GD.Print("saved " + path);
+    }
+
+    static void FitWindowToScreen()
+    {
+        // 交互运行时把窗口按 1300x1000 设计稿等比放大到屏幕可用区域并居中；
+        // project.godot 的 canvas_items + keep 让整张画布随窗口等比缩放（窗口、字号、顶部栏一起放大），
+        // 手动拖动窗口大小也会保持该比例。--shots 走独立分支不缩放，保证截图固定 1300x1000。
+        int screen = DisplayServer.WindowGetCurrentScreen();
+        Rect2I usable = DisplayServer.ScreenGetUsableRect(screen);
+        if (usable.Size.X <= 0 || usable.Size.Y <= 0) return;
+        const int baseW = 1300, baseH = 1000;
+        float hidpi = DisplayServer.ScreenGetScale(screen);
+        if (hidpi <= 0) hidpi = 1f;
+        int sideMargin = (int)(12 * hidpi);
+        // 预留 macOS 标题栏（约 32pt）和上下边距。
+        int chrome = (int)((32 + 16) * hidpi);
+        int availW = usable.Size.X - sideMargin * 2;
+        int availH = usable.Size.Y - chrome;
+        float scale = Math.Min(availW / (float)baseW, availH / (float)baseH);
+        if (scale <= 0) return;
+        // 上限 2 倍物理像素（Retina 上即 100% 逻辑尺寸），避免大屏上字号被过度放大。
+        scale = Math.Min(scale, 2f);
+        Vector2I size = new((int)(baseW * scale), (int)(baseH * scale));
+        DisplayServer.WindowSetSize(size);
+        DisplayServer.WindowSetPosition(usable.Position + (usable.Size - size) / 2);
+    }
+
+    void FitQueue()
+    {
+        var layer = _layers[QueueIndex];
+        if (layer == null || _queue == null || !GodotObject.IsInstanceValid(_queue.Panel)) return;
+        _queueHolder ??= _queue.Panel.GetParent<Control>();
+        if (_queueHolder == null || !GodotObject.IsInstanceValid(_queueHolder)) return;
+        Vector2 area = GetViewport().GetVisibleRect().Size;
+        Vector2 size = _queue.Panel.Size;
+        if (size.X <= 0 || size.Y <= 0) return;
+        const float padX = 24f, padTop = 48f, padBottom = 20f;
+        float scale = Math.Min(1f, Math.Min((area.X - padX * 2) / size.X, (area.Y - padTop - padBottom) / size.Y));
+        if (scale <= 0) return;
+        // Scale only the holder (panel + grips), never the layer: its full-screen shade must stay full-screen.
+        // The mod's own Place() keeps working in unscaled holder coordinates; we only move the holder frame.
+        _queueHolder.Scale = new Vector2(scale, scale);
+        Vector2 shown = size * scale;
+        Vector2 target = new(Math.Max(padX, (area.X - shown.X) / 2f), padTop + Math.Max(0, (area.Y - padTop - padBottom - shown.Y) / 2f));
+        _queueHolder.Position = target - _queue.Panel.Position * scale;
+    }
+
+    void ResetQueueFrame()
+    {
+        if (_queueHolder == null || !GodotObject.IsInstanceValid(_queueHolder)) return;
+        _queueHolder.Scale = Vector2.One;
+        _queueHolder.Position = Vector2.Zero;
+    }
+
+    static void StyleButton(Button btn)
+    {
+        StyleBoxFlat Make(Color bg, Color border)
+        {
+            return new StyleBoxFlat
+            {
+                BgColor = bg,
+                BorderColor = border,
+                BorderWidthLeft = 1,
+                BorderWidthTop = 1,
+                BorderWidthRight = 1,
+                BorderWidthBottom = 1,
+                CornerRadiusTopLeft = 5,
+                CornerRadiusTopRight = 5,
+                CornerRadiusBottomLeft = 5,
+                CornerRadiusBottomRight = 5,
+                ContentMarginLeft = 11,
+                ContentMarginRight = 11,
+                ContentMarginTop = 5,
+                ContentMarginBottom = 5,
+            };
+        }
+        var idle = Make(new Color(0.106f, 0.118f, 0.141f), new Color(0.165f, 0.176f, 0.204f));
+        var hover = Make(new Color(0.137f, 0.153f, 0.184f), new Color(0.30f, 0.32f, 0.36f));
+        var pressed = Make(new Color(0.169f, 0.135f, 0.078f), new Color(0.78f, 0.61f, 0.25f));
+        btn.AddThemeStyleboxOverride("normal", idle);
+        btn.AddThemeStyleboxOverride("hover", hover);
+        btn.AddThemeStyleboxOverride("pressed", pressed);
+        btn.AddThemeStyleboxOverride("hover_pressed", pressed);
+        btn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        btn.AddThemeColorOverride("font_color", new Color(0.78f, 0.80f, 0.83f));
+        btn.AddThemeColorOverride("font_hover_color", new Color(0.93f, 0.94f, 0.95f));
+        btn.AddThemeColorOverride("font_pressed_color", new Color(0.91f, 0.72f, 0.35f));
+        btn.AddThemeColorOverride("font_hover_pressed_color", new Color(0.91f, 0.72f, 0.35f));
     }
 
     void ShowWindow(int idx)
     {
-        _index = Math.Clamp(idx, 0, _layers.Count - 1);
-        for (int i = 0; i < _layers.Count; i++) _layers[i].Visible = i == _index;
+        int previous = _index;
+        _index = Math.Clamp(idx, 0, _layers.Length - 1);
+        if (previous == QueueIndex && _index != QueueIndex) ResetQueueFrame();
+        for (int i = 0; i < _layers.Length; i++)
+        {
+            CanvasLayer? layer = _layers[i];
+            if (layer != null && GodotObject.IsInstanceValid(layer)) layer.Visible = i == _index;
+        }
+        for (int i = 0; i < _tabs.Count; i++) _tabs[i].ButtonPressed = i == _index;
+        if (_index == QueueIndex) FitQueue();
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
+        // 模组管理正在等待新快捷键时，按键归菜单（与游戏里一致），不切换预览标签。
+        if (Hotkeys.Capturing != null) return;
+        int next = -1;
+        if (key.Keycode == Key.Tab || key.Keycode == Key.Right)
+            next = (_index + 1) % _names.Length;
+        else if (key.Keycode == Key.Left)
+            next = (_index - 1 + _names.Length) % _names.Length;
+        else if (key.Keycode >= Key.Key1 && key.Keycode <= Key.Key9)
+        {
+            int wanted = (int)(key.Keycode - Key.Key1);
+            if (wanted < _names.Length) next = wanted;
+        }
+        else if (key.Keycode == Key.F12)
+        {
+            SaveShot(_index);
+            return;
+        }
+        else if (key.Keycode == Key.H && _bar != null)
+        {
+            _bar.Visible = !_bar.Visible;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (next >= 0)
+        {
+            ShowWindow(next);
+            GetViewport().SetInputAsHandled();
+        }
     }
 
     public override void _Process(double delta)
     {
         _frames++;
-        if (_frames == 5) GetViewport().GetTexture().GetImage().SavePng("res://preview-class.png");
-        if (_frames == 10) { ShowWindow(1); CenterQueue(); }
-        if (_frames == 15) { CenterQueue(); GetViewport().GetTexture().GetImage().SavePng("res://preview-actionqueue.png"); }
-        if (_frames == 20) { ShowWindow(2); }
-        if (_frames == 25) GetViewport().GetTexture().GetImage().SavePng("res://preview-bulksell.png");
-        if (_frames == 30) { ShowWindow(3); }
-        if (_frames == 35) GetViewport().GetTexture().GetImage().SavePng("res://preview-cheatmenu.png");
-        if (_frames == 40) { ShowWindow(4); }
-        if (_frames == 45) GetViewport().GetTexture().GetImage().SavePng("res://preview-multitask.png");
-        if (_frames == 50) { ShowWindow(5); }
-        if (_frames == 55) GetViewport().GetTexture().GetImage().SavePng("res://preview-mods.png");
-        if (_frames == 60) { ShowWindow(6); HideModsMenu(); }
-        if (_frames == 65) GetViewport().GetTexture().GetImage().SavePng("res://preview-facelift.png");
-        if (_frames == 70) ShowWindow(0);
+        _hotkeysFrame?.Invoke(null, new object[] { GetTree() });
+        if (_layers.Any(l => l == null) && _layerRetries <= 10) CollectLayers();
+        if (_index == QueueIndex && _layers[QueueIndex] != null && _layers[QueueIndex]!.Visible) FitQueue();
+
+        if (_shots)
+        {
+            // 8 frames to lay out after a switch, then grab the viewport; 12 frames per window.
+            int slot = _frames - 8;
+            if (slot >= 0 && slot % 12 == 0)
+            {
+                int step = slot / 12;
+                if (step < _names.Length) ShowWindow(step);
+                else if (step == _names.Length) GetTree().Quit();
+            }
+            else if (slot > 0 && slot % 12 == 4)
+            {
+                int step = slot / 12;
+                if (step < _shotFiles.Length)
+                {
+                    if (step == QueueIndex) FitQueue();
+                    SaveShot(step);
+                }
+            }
+        }
     }
 }
