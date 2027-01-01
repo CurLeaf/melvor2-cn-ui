@@ -15,45 +15,32 @@ public static class Lang
 {
     public const string MissingText = "（缺少文案）";
     static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("zh-CN");
-    static readonly HashSet<string> s_told = new(StringComparer.Ordinal);
-
     static readonly string[] Fonts =
     {
         "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC",
     };
 
-    static string Missing(string what)
-    {
-        if (s_told.Add(what))
-        {
-            try { GD.PushWarning("修改器菜单文案：" + what); } catch { }
-        }
-        return MissingText;
-    }
-
-    /// <summary>The Chinese text for a key, or a neutral placeholder when the entry is missing.</summary>
+    /// <summary>The Chinese text for a key; text already written in Chinese (the new menu) is returned as is.</summary>
     public static string T(string english) =>
-        ZhCn.Text.TryGetValue(english, out string? text) && text.Length > 0 ? text : Missing($"\"{english}\": 缺少文案");
+        ZhCn.Text.TryGetValue(english, out string? text) && text.Length > 0 ? text : english;
 
     /// <summary>A format string in Chinese, filled in ("{0} of {1} items shown").</summary>
     public static string F(string englishFormat, params object[] args)
     {
         string text = T(englishFormat);
-        if (ReferenceEquals(text, MissingText)) return text;
         try { return string.Format(Culture, text, args); }
         catch (FormatException)
         {
-            return Missing($"\"{englishFormat}\": 占位符格式无法填充");
+            return text;
         }
     }
 
     /// <summary>A skill's Chinese name.</summary>
     public static string Skill(string english) =>
-        ZhCn.Skills.TryGetValue(english, out string? text) && text.Length > 0 ? text : Missing($"技能 \"{english}\": 缺少文案");
+        ZhCn.Skills.TryGetValue(english, out string? text) && text.Length > 0 ? text : english;
 
     /// <summary>The Chinese name of a setting.</summary>
-    public static string Name(Feature f) =>
-        f.Skill == null ? T(f.En) : F(f.Column == "xp" ? "{0} XP" : "{0} speed", Skill(f.Skill));
+    public static string Name(Feature f) => T(f.En);
 
     /// <summary>
     /// The window's theme: the game's font stays first, with Simplified Chinese system fonts as fallbacks so CJK

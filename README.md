@@ -14,12 +14,11 @@ Ready-to-use zips are on Nexus Mods. Extract each into the game folder.
 
 | Mod | What it does | Key |
 | --- | --- | --- |
-| [Melvor Mod Loader](https://www.nexusmods.com/melvoridle2/mods/2) | Required by everything below. Also hosts the Modder's Kit and the optional Debug Menu. | |
-| [Cheat Menu](https://www.nexusmods.com/melvoridle2/mods/3) | 60+ settings and tools in one window: XP, speed, bank, skills, combat, loot filter, materials no recipe needs. | F8 |
+| [Melvor Mod Loader](https://www.nexusmods.com/melvoridle2/mods/2) | Required by everything below. Also hosts the Modder's Kit. | |
+| [Cheat Menu](https://www.nexusmods.com/melvoridle2/mods/3) | Simplified-Chinese cheat menu with two core sliders, code-capped multipliers, combat/thieving/agility safety toggles, loot filter, materials, auto-sell and give-item. | F8 |
 | [Bulk Sell](https://www.nexusmods.com/melvoridle2/mods/4) | Bulk sell window and "Sell junk", "Bury all", "Open all" buttons in the bank. | F7 |
 | [Action Queue](https://www.nexusmods.com/melvoridle2/mods/5) | Chain actions: "cut 1,000 logs, burn them, then go fishing". Its planner turns "I want 100 of this item" into the steps to get there. | F6 |
 | [Save Backup](https://www.nexusmods.com/melvoridle2/mods/6) | Dated copies of your saves on every start. | |
-| [Multitask](https://www.nexusmods.com/melvoridle2/mods/8) | Two slots keep extra actions running beside your main one: fish while you cook, mine while you fight. A cheat. | F5 |
 | [Merchant](Mods/Merchant) (in development, source only) | A travelling merchant with a page of his own next to the Bank and the Shop: raw materials for sale, goods he buys above bank price, new every 4 hours. | F3 |
 
 ## What is in this repository

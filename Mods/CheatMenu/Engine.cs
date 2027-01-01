@@ -49,8 +49,6 @@ public static class Engine
         /// <summary>The game's running total for this time, as every tree, animal or recipe of the skill gets it.</summary>
         public required ModifierQuery Query;
         public required ModifierContext Context;
-        /// <summary>True when the "Skill action speed" setting shortens this time as well.</summary>
-        public required bool ReachedByAll;
         /// <summary>
         /// The game's totals that are added to this one before the time is worked out. Hunting's tracking time,
         /// for example, is shortened by "tracking time" and by "shortest tracking time" together; its journal
@@ -143,28 +141,38 @@ public static class Engine
         LootFilter.Bind(game, Character);
         Unneeded.Bind(game, Character);
         InfiniteAmmo.Bind(game);
-        RanchingForever.Bind(game);
-        foreach (Feature f in Features.All) Apply(f);
+        GuaranteedSuccess.Bind(game);
+        ApplyAll();
         Rebalance();
-        SlayerLength.Check(game);   // before offline progress, so tasks rolled while the game was closed are short too
+        GuaranteedSuccess.Refresh();
         Log($"'{Character}': {ActiveCount()} setting(s) applied.");
     }
 
-    /// <summary>How many settings differ from the game's normal behaviour (optionally in one tab).</summary>
-    public static int ActiveCount(string? tab = null) =>
-        s_values.Count(v => Features.Find(v.Key) is { } f && v.Value != f.Off && (tab == null || f.Tab == tab));
+    /// <summary>How many settings differ from the game's normal behaviour.</summary>
+    public static int ActiveCount(string? ignored = null) =>
+        Features.Stored.Count(f => f.Id != Features.Power && f.Id != Features.Drop && IsActive(f.Id));
 
     public static bool IsActive(string id) => GetValue(id) != Features.Get(id).Off;
 
-    public static double GetValue(string id) => s_values.TryGetValue(id, out double v) ? v : Features.Get(id).Off;
+    public static double GetValue(string id)
+    {
+        Feature f = Features.Get(id);
+        if (f.Derived) return Features.DerivedValue(id, s_values);
+        if (!s_values.TryGetValue(id, out double v)) return f.Off;
+        return f.Kind == FeatureKind.Toggle ? (v >= 0.5 ? 1 : 0) : Math.Clamp(v, f.Min, f.Max);
+    }
 
     public static void SetValue(string id, double value)
     {
         Feature f = Features.Get(id);
+        if (f.Derived) return;
         value = f.Kind == FeatureKind.Toggle ? (value >= 0.5 ? 1 : 0) : Math.Clamp(value, f.Min, f.Max);
-        if (value == f.Off) s_values.Remove(id); else s_values[id] = value;
-        Apply(f);
-        if (id == AllSkillsSpeed || ShortensTime(f) || Features.IsNormalPace(id)) { Rebalance(); RetimeCrops(); }
+        if (f.Kind == FeatureKind.Number) value = Math.Clamp(Math.Round((value - f.Min) / f.Step) * f.Step + f.Min, f.Min, f.Max);
+        if (value == f.Off && id != Features.Power && id != Features.Drop) s_values.Remove(id); else s_values[id] = value;
+        ApplyAll();
+        Rebalance();
+        RetimeCrops();
+        GuaranteedSuccess.Refresh();
         Settings.Save(Character, s_values);
         Changed?.Invoke();
     }
@@ -175,14 +183,39 @@ public static class Engine
         foreach (string id in ids)
         {
             Feature f = Features.Get(id);
+            if (f.Derived) continue;
             double v = f.Kind == FeatureKind.Toggle ? (value >= 0.5 ? 1 : 0) : Math.Clamp(value, f.Min, f.Max);
-            if (v == f.Off) s_values.Remove(id); else s_values[id] = v;
-            Apply(f);
+            if (v == f.Off && id != Features.Power && id != Features.Drop) s_values.Remove(id); else s_values[id] = v;
         }
+        ApplyAll();
         Rebalance();
         RetimeCrops();
+        GuaranteedSuccess.Refresh();
         Settings.Save(Character, s_values);
         Changed?.Invoke();
+    }
+
+    /// <summary>Switch to one of the three built-in combinations. Convenience settings (仓库格数、离线时长) are left alone.</summary>
+    public static void ApplyPreset(string key)
+    {
+        if (key is not (Features.PresetRaw or Features.PresetLight or Features.PresetFun)) return;
+        foreach (string id in new[] { Features.Power, Features.Drop }
+                     .Concat(Features.CombatSafety).Concat(Features.RogueSafety))
+            s_values.Remove(id);
+        foreach (var pair in Features.PresetValues(key)) s_values[pair.Key] = pair.Value;
+        ApplyAll();
+        Rebalance();
+        RetimeCrops();
+        GuaranteedSuccess.Refresh();
+        Settings.Save(Character, s_values);
+        Changed?.Invoke();
+    }
+
+    public static string Preset => Features.PresetOf(s_values);
+
+    static void ApplyAll()
+    {
+        foreach (Feature f in Features.All) Apply(f);
     }
 
     /// <summary>Raised after any value changed (the menu repaints its counters).</summary>
@@ -191,9 +224,12 @@ public static class Engine
     public static void ResetAll()
     {
         s_values.Clear();
-        foreach (Feature f in Features.All) Apply(f);
+        s_values[Features.Power] = 1;
+        s_values[Features.Drop] = 0;
+        ApplyAll();
         Rebalance();
         RetimeCrops();
+        GuaranteedSuccess.Refresh();
         Settings.Save(Character, s_values);
         Changed?.Invoke();
     }
@@ -221,14 +257,6 @@ public static class Engine
     /// whatever is combined (the menu's own settings, and the game's tools, potions and upgrades).
     /// </summary>
     const double LeastTimeLeft = 0.05;
-
-    const string AllSkillsSpeed = "speed.actions";
-    const string AllSkillsGroup = "GlobalPercentActionInterval";
-
-    static bool IsSkillSpeed(Feature f) => f.Id.StartsWith("skill.") && f.Id.EndsWith(".speed");
-
-    /// <summary>True when the skill is kept at its normal pace (see <see cref="Features.NormalPace"/>).</summary>
-    public static bool KeepsNormalPace(string? skill) => Features.NormalPaceOf(skill) is { } id && IsActive(id);
 
     /// <summary>A setting that shortens a time (its stats count downwards).</summary>
     static bool ShortensTime(Feature f) => f.Stats.Count > 0 && f.Stats.All(s => s.Unit < 0 && s.Name.Contains("Interval"));
@@ -285,7 +313,6 @@ public static class Engine
                     Values = new ModifierValues(new List<GlobalModifierValue>(), new List<ComponentModifierValue> { v }, new List<CombatEffectModifierValue>()),
                     Query = Watch(v),
                     Context = v.LocalContext,
-                    ReachedByAll = v.Stat.StatGroups.Contains(AllSkillsGroup),
                 };
                 // "PercentTrackingInterval" is added to "PercentMinTrackingInterval" and "PercentMaxTrackingInterval".
                 StatRef? stat = f.Stats.FirstOrDefault(s => s.Name == v.Stat.Name);
@@ -296,16 +323,12 @@ public static class Engine
                 applied.Parts.Add(part);
             }
         }
-        double all = IsSkillSpeed(f) ? Math.Max(1, GetValue(AllSkillsSpeed)) : 1;
-        // A skill kept at its normal pace gets back what "all skills" took off, and only its own speed counts:
-        // all x5 (-80%) and own x2 (-50%) is -80% + 30% = -50%; without an own speed -80% + 80% = 0.
-        bool normal = IsSkillSpeed(f) && KeepsNormalPace(f.Skill);
         s_ours = true;
         try
         {
             foreach (Part part in applied.Parts)
             {
-                double want = !part.ReachedByAll ? multiplier : normal ? 1 / all - (1 - multiplier) : multiplier / all;
+                double want = multiplier;
                 double others = part.Others + part.Multiplier;               // this part counts as -1 x its strength
                 double strength = Math.Min(want, others + (1 - LeastTimeLeft));
                 if (Math.Abs(strength) < 1e-9)
@@ -494,9 +517,11 @@ static class Settings
 
     public static Dictionary<string, double> Load(string character)
     {
-        Store.Read<Dictionary<string, double>>(FilePath).TryGetValue(character, out Dictionary<string, double>? values);
-        var known = Features.All.Select(f => f.Id).ToHashSet();
-        return values?.Where(v => known.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value) ?? new();
+        Dictionary<string, Dictionary<string, double>> all = Store.Read<Dictionary<string, double>>(FilePath);
+        // First time this character is seen: start in 爽刷. Once saved, even an empty/原味 entry counts as a choice.
+        if (!all.TryGetValue(character, out Dictionary<string, double>? values) || values == null)
+            return Features.Defaults();
+        return Features.Sanitize(values);
     }
 
     static bool s_dirty;
@@ -548,9 +573,7 @@ static class Store
 static class GameSpeed
 {
     static GameDriver? s_driver;
-    static double s_debt, s_ranchDebt;
-
-    public const string RanchingSpeed = "skill.Ranching.speed";
+    static double s_debt;
 
     public static SceneTree? Tree { get; set; }
 
@@ -559,73 +582,30 @@ static class GameSpeed
         Game? game = Engine.Game;
         if (game is not { IsSaveLoaded: true }) return;
         double speed = Engine.GetValue("speed.game");
-        double ranch = Engine.GetValue(RanchingSpeed);
         if (speed <= 1) s_debt = 0;
-        if (ranch <= 1) s_ranchDebt = 0;
-        if (speed <= 1 && ranch <= 1) return;
+        if (speed <= 1) return;
 
         // While the game computes offline progress it ticks itself on another thread and pauses the scene tree.
         // Ticking it from here at the same time would have two threads inside the game at once.
-        if (Tree is { Paused: true }) { s_debt = 0; s_ranchDebt = 0; return; }
+        if (Tree is { Paused: true }) { s_debt = 0; return; }
 
         if (s_driver == null || !GodotObject.IsInstanceValid(s_driver))
             s_driver = GameAccess.FindNode<GameDriver>();
         // The game pauses its own ticking during offline catch-up and loading; stay in step with it.
         if (s_driver == null || !s_driver.IsPhysicsProcessing()) return;
 
-        if (speed > 1)
+        s_debt += speed - 1;
+        if (s_debt >= 1)
         {
-            s_debt += speed - 1;
-            if (s_debt >= 1)
+            try
             {
-                List<PassiveComponent> resting = SitOut(game);
-                try
+                while (s_debt >= 1)
                 {
-                    while (s_debt >= 1)
-                    {
-                        game.PropagateTick();
-                        s_debt -= 1;
-                    }
-                }
-                finally
-                {
-                    foreach (PassiveComponent part in resting) part.DisableTicking = false;
+                    game.PropagateTick();
+                    s_debt -= 1;
                 }
             }
+            catch { /* the game is changing scene/state; the next frame tries again */ }
         }
-
-        // Ranching's own speed. The game starts the animals' product time at a fixed hour and never reads the
-        // "product interval" bonus, so a bonus cannot speed Ranching up: it gets extra ticks of its own instead,
-        // on top of the ones it had this frame (one, or one per game speed step when Game speed reaches it).
-        if (ranch > 1 && game.Entities.TryGetObjectById("MelvorBase:Ranching", out GameEntity? ranching) && ranching != null)
-        {
-            double had = speed > 1 && !Engine.KeepsNormalPace("Ranching") ? speed : 1;
-            s_ranchDebt += (ranch - 1) * had;
-            foreach (PassiveComponent part in ranching.Components.Values.OfType<PassiveComponent>())
-                if (!part.DisableTicking)
-                    for (double d = s_ranchDebt; d >= 1; d--) part.Tick();
-            s_ranchDebt -= Math.Floor(s_ranchDebt);
-        }
-    }
-
-    /// <summary>
-    /// The passive parts (crops, grain mill, animals) of the skills kept at their normal pace, switched off for
-    /// the extra ticks with the game's own switch. Parts the game has switched off itself are left alone, so they
-    /// are not switched on again afterwards.
-    /// </summary>
-    static List<PassiveComponent> SitOut(Game game)
-    {
-        var resting = new List<PassiveComponent>();
-        foreach ((string setting, _, string entityId) in Features.NormalPace)
-        {
-            if (!Engine.IsActive(setting) || !game.Entities.TryGetObjectById(entityId, out GameEntity? entity) || entity == null) continue;
-            foreach (PassiveComponent part in entity.Components.Values.OfType<PassiveComponent>())
-                if (!part.DisableTicking)
-                {
-                    part.DisableTicking = true;
-                    resting.Add(part);
-                }
-        }
-        return resting;
     }
 }

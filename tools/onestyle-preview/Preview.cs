@@ -36,6 +36,7 @@ public partial class Preview : Node
     string _aqState = "list";
     bool _aqOptionsOpen;
     string? _aqOut;
+    int _cmPage;
     int _layerRetries;
     System.Reflection.MethodInfo? _hotkeysFrame;
 
@@ -50,6 +51,7 @@ public partial class Preview : Node
             else if (arg.StartsWith("--aq-options=", StringComparison.OrdinalIgnoreCase)) SetAqOptionsArg(arg["--aq-options=".Length..]);
             else if (arg.StartsWith("--aq-out=", StringComparison.OrdinalIgnoreCase)) SetAqOutArg("--aq-out", arg["--aq-out=".Length..]);
             else if (arg.StartsWith("--shots-out=", StringComparison.OrdinalIgnoreCase)) SetAqOutArg("--shots-out", arg["--shots-out=".Length..]);
+            else if (arg.StartsWith("--cm-page=", StringComparison.OrdinalIgnoreCase)) SetCmPageArg(arg["--cm-page=".Length..]);
             else GD.Print("预览：忽略未知参数 " + arg);
         }
         if (_aqState == "edit")
@@ -98,6 +100,7 @@ public partial class Preview : Node
             "      plan    打开计划页（计算计划行需要游戏数据，预览里表格为空）\n" +
             "      edit    未实现（需要游戏的技能列表），回退为 list\n" +
             "  --aq-out=<后缀>, --shots-out=<后缀>      动作队列截图保存为 preview-actionqueue-<后缀>.png\n" +
+            "  --cm-page=<0..5>                          打开修改器菜单的指定页（0 总览…5 更多）\n" +
             "  --help                                   显示本帮助");
     }
 
@@ -121,13 +124,20 @@ public partial class Preview : Node
         _aqOut = suffix;
     }
 
+    void SetCmPageArg(string value)
+    {
+        if (int.TryParse(value.Trim(), out int page) && page >= 0 && page <= 5) _cmPage = page;
+        else GD.PrintErr("未知的 --cm-page：" + value + "（可用 0 到 5），改用 0");
+    }
+
     void OpenWindows()
     {
         try
         {
             _queue = new QueueWindow(GetTree());
             ApplyQueueFixture(_queue);
-            _ = new CheatMenu.Menu(GetTree());
+            var cheatMenu = new CheatMenu.Menu(GetTree());
+            cheatMenu.ShowPage(_cmPage);
             if (_shots) ShowSampleBadge();
 
             // Loader 主面板（模组管理）

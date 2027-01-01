@@ -1,103 +1,53 @@
-Cheat Menu 0.9.0  -  a mod for Melvor Idle 2
-============================================
+修改器菜单（Cheat Menu） - Melvor Idle 2 模组
+================================================
 
-One window with more than 60 settings and tools: bank slots, XP, game speed, skill bonuses,
-combat, per-skill XP and speed, a loot filter, a list of materials no recipe should ask for,
-and tools that give items, currency and levels.
+一个完全中文化的修改器菜单：保留少量提速、保底开关与常用便利工具，高倍率和概率项在代码层面设置了硬上限，避免数值失控。界面语言固定为简体中文；物品、技能等游戏数据名称由游戏本体提供。
 
-Tested with game version 0.11.7 (the update of 25 November 2026) and Melvor Mod Loader 0.3.0.
+需要 Melvor Mod Loader 0.1.3 或更新版本，并已先安装加载器。
 
 
-REQUIRES
+安装
+----
+1. 打开游戏目录（Steam > 右键 Melvor Idle 2 > 管理 > 浏览本地文件）。
+2. 把本模组放到游戏目录的 mods 文件夹下，最终路径为：
+      mods/CheatMenu/CheatMenu.dll
+3. 启动游戏并进入角色后按 F8 打开菜单（也可以在顶栏「模组」菜单里打开；快捷键可在那里修改）。
+
+
+菜单页面
 --------
-Melvor Mod Loader 0.1.3 or newer. Install the loader first.
+- 总览：刷取强度（1–5 档）、掉落爽度（0%–50% 六档）、原味／轻快／爽刷三档预设。预设只改核心档位与安全开关，不动额外仓库、离线时长和自动出售列表。
+- 战斗：无敌模式、死亡无惩罚、无限弹药、无限灯笼、无视免疫、无视屠杀者区域惩罚、廉价刷新屠杀者任务、战斗必胜。
+- 偷窃／灵巧：偷窃不眩晕、偷窃不受伤、偷窃必定成功、灵巧不受伤、灵巧失败保留奖励、灵巧必定成功。
+- 掉落过滤：选择要保留或屏蔽的物品。
+- 材料：标记「不需要」的材料，制作配方不再向你要它；不改动仓库。
+- 更多：额外仓库格数（最多 10,000）、额外离线时长上限（最多 720 小时）、跳过时间（单次最多 24 小时）、自动出售、获得物品。
+
+改动会立即生效；滑条在松开后生效。每项可单独复位，“全部重置”需要点击两次确认。
 
 
-INSTALL
--------
-1. Open the game folder
-   (Steam > right-click Melvor Idle 2 > Manage > Browse local files).
-2. Extract this zip there. The mod ends up in the "mods" folder:
-      mods\CheatMenu\CheatMenu.dll
-3. Start the game.
+数值上限（代码强制）
+--------------------
+- 刷取强度：1–5 档；经验、技能动作速度、产物数量倍率、偷窃稀有战利品、星象知识、战斗伤害、攻击速度、命中率、最大生命值、怪物重生速度、出售价格、埋骨奖励、屠杀者金币奖励等倍率最高 ×5。
+- 游戏速度：最高 ×2（与刷取强度联动：1 档 ×1、5 档 ×2）。
+- 掉落爽度：0%–50%；双倍产物、材料消耗减少、双倍掉落、补给保留四项概率最高 50%。
+- 额外产物数量最多 +10；偷窃额外潜行最多 +5000；偷窃额外幸运最多 +100；烹饪额外熟练度最多 +100；瞬间砍伐概率最多 40%。
+- 单次跳过时间最多 24 小时；额外仓库格数最多 10,000；额外离线时长上限最多 720 小时。
+- 以上限制在保存读取和手动修改 settings.json 时也会重新夹紧。
 
 
-HOW TO USE
-----------
-Open a character and press F8 (or pick it from the Mods button in the top bar; the key can be changed or switched off there). Pick a section on the left and change what you like.
-A setting takes effect the moment you change it (a slider: when you let go of it).
-"Reset" on a row puts that one setting back; "Reset all settings" needs two clicks.
-
-LANGUAGE: the window is always in Simplified Chinese; there is no language list, no other
-language pack and no English fallback. Names that come from the game itself (items,
-currencies and other game data) are shown in the game's own language.
+必定成功与战斗必胜
+------------------
+- 战斗必胜：开启后，玩家每次攻击结算后直接把敌方目标生命清零（即使本次未命中也会结算），敌人按游戏原本的死亡流程掉落、结算经验并刷新下一只；可配合无敌模式使用，关闭后立即恢复。
+- 偷窃必定成功：把当前目标的成功率强制为 100%，关闭后恢复游戏原本的成功率判定。
+- 灵巧必定成功：把当前路线所有障碍（含陷阱）的成功率强制为 100%，关闭后恢复游戏原本的判定。
 
 
-GOOD TO KNOW
-------------
-- Settings are remembered per character in "settings.json" next to the mod. They are NOT
-  written into your save: remove the mod and the character is back to normal.
-  What the tools give you (items, currency, levels) does stay.
-- Loot filter and auto-sell never touch a stack you have locked in the bank.
-- "Give item" and "Auto-sell from bank" each have their own item list: click it and type
-  to search all items; they are grouped by the bank's own kinds.
-- One Style's rare items are not in the item lists; they only come from monsters.
-- God mode only covers combat. Agility and Thieving have their own settings on the Skills
-  page: no damage from a failed obstacle, keep the obstacle's reward, and no damage when
-  caught pickpocketing ("never stunned" only stops the stun).
-- Thieving and Cooking (Skills page, new in 0.9.0): extra stealth, so more steals succeed
-  (+3600 is enough for every target); extra fortune, 1% more items from a steal per point;
-  a rare loot multiplier; extra cooking proficiency, so fewer cooks fail (+500: none fail);
-  and a switch that gives back the ingredients of a failed cook. The game's own pages show
-  the new success chances.
-- For more arrows, bolts, javelins or runes per action, use "Extra products per action" on
-  the Skills page: it counts for Fletching and Runecrafting too.
-- Game speed runs the whole game faster while you play. It does not change how fast the
-  game computes offline progress.
-- "Farming: normal pace" and "Ranching: normal pace" (Speed page) keep crops, the grain mill
-  and animals at the game's normal pace while Game speed runs everything else faster.
-  Farming also gets back what "Skill action speed" takes off its times. The skill's own
-  speed on the Per skill page still counts.
-- Ranching speed (Per skill page) gives the animals extra ticks while you play: the game
-  itself has no bonus that speeds Ranching up. Like Game speed, it does not count for
-  offline progress.
-- "Skill action speed" and a skill's own speed on the Per skill page multiply: x2 and x4
-  together are x8. Together they stop at x20 (no action is left with no time at all).
-- A speed setting also counts for crops that are already growing: change it and the plots
-  show their new time at once.
-- Materials page: mark a material (Coal, for example) as "Not needed" and no recipe or item
-  upgrade asks for it any more. Your bank is not touched. "Needed again" puts it back.
-  Farming recipes follow after the character has been opened again.
-- "Slayer task: most kills" (Combat page): no slayer task asks for more kills than this, e.g. 10,
-  at every master. New, rerolled and extended tasks get it at once; a task already running is
-  shortened (one already past it ends with its next kill). 0 = the game's own lengths, which grow
-  by 3 kills per Slayer level.
-- "Infinite ammo" (Combat page): arrows, bolts, javelins, boomerangs and throwing hammers are
-  never used up. One is enough to shoot for ever.
-- "Infinite lanterns" (Combat page): lit lanterns are never used up in dark areas. One is enough.
-- "Ignore immunity" (Combat page): any attack style hits monsters that are immune to it, such as
-  Wind Drifter ("Immune to Melee / Immune to Magic"). Poison and bleeding stick to them too.
-- "No slayer area penalties" (Combat page): every slayer area loses its bad area effect (burn,
-  less healing from food, quicksand and the others), as if you had bought each "Area Effect
-  Removal" in the shop. Nothing is bought and no slayer coins are spent: switched off, the
-  effects come back. The area's own page shows the effect gone while it is on.
-- "Ranching: animals never die" (Skills page): your ranch animals stop aging. Their lifetime
-  stands still while it is on (also while the game is closed); switched off, they age on from there.
-- "Complete all quests" (Tools page) finishes every quest and gives its rewards, as if you had
-  pressed Claim on each. Rewards that do not fit in the bank wait on the Quests page. This is
-  written into your save and cannot be undone.
-- This mod changes the balance of the game. Use it the way you enjoy playing.
-
-
-UNINSTALL
----------
-Delete the folder "mods\CheatMenu".
-
-
-HELP AND UPDATES
-----------------
-Discord: https://discord.gg/q6aexZZSAf
-Wiki:    https://falorfrozen-cmd.github.io/MelvorModLoader/  (guides for players and mod authors)
-GitHub:  https://github.com/falorfrozen-cmd/MelvorModLoader  (source code; see LICENSE: free to use, not to re-upload)
-When something does not work, look at "MelvorModLoader.log" in the game folder
-(it is rewritten on every start) and include it when you ask for help.
+注意事项
+--------
+- 每项设置按角色保存在模组目录旁的 settings.json，不会写进存档；移除模组后角色恢复原本数值。
+- 「获得物品」、自动出售等工具造成的仓库／物品变化会保留在存档中。
+- 掉落过滤与自动出售不会处理你在仓库里锁定的物品堆叠。
+- 「获得物品」与「自动出售」各有一份物品选择列表：点击后输入名称搜索，按仓库分类分组。
+- 游戏速度只加速你在游戏内游玩时的进程，不改变离线进度计算方式。
+- 「偷窃必定成功」「灵巧必定成功」「战斗必胜」是直接改写判定或结算，不是概率叠加；需要保持模组启用。

@@ -17,13 +17,12 @@ public sealed record GlobalRef(string StatGroup, double Unit);
 public enum FeatureKind { Toggle, Number }
 
 /// <summary>
-/// One row in the menu. The menu value is turned into a multiplier; every stat receives Unit x multiplier.
-/// A multiplier of 0 means "off" and removes the bonus completely.
+/// One bonus the menu can apply. A setting's value is turned into a multiplier; every stat receives
+/// Unit x multiplier. A multiplier of 0 means "off" and removes the bonus completely.
 /// </summary>
 public sealed class Feature
 {
     public required string Id { get; init; }
-    public required string Tab { get; init; }
     public required string En { get; init; }
     public FeatureKind Kind { get; init; } = FeatureKind.Number;
     public double Min { get; init; }
@@ -35,285 +34,258 @@ public sealed class Feature
     public Func<double, double> ToMultiplier { get; init; } = v => v;
     public List<StatRef> Stats { get; init; } = new();
     public List<GlobalRef> Globals { get; init; } = new();
-    /// <summary>True for features handled in code (game speed) instead of the modifier system.</summary>
+    /// <summary>True for features handled in code instead of the modifier system.</summary>
     public bool Custom { get; init; }
-    /// <summary>Per-skill table only: which skill row and which column ("xp" or "speed") this belongs to.</summary>
-    public string? Skill { get; init; }
-    public string? Column { get; init; }
+    /// <summary>True for values worked out from the three menu controls (not saved as settings of their own).</summary>
+    public bool Derived { get; init; }
+    /// <summary>Short explanation shown under the control.</summary>
+    public string Hint { get; init; } = "";
 }
 
+/// <summary>
+/// The whole redesign in one place: two core sliders (刷取强度 S, 掉落爽度 D), the safety toggles behind the
+/// two group switches, and the small convenience settings tucked under 更多. Every high multiplier and
+/// probability is capped in code here, and again when settings are loaded or set.
+/// </summary>
 public static class Features
 {
-    public const string TabBank = "bank", TabXp = "xp", TabSpeed = "speed", TabSkills = "skills", TabCombat = "combat", TabPerSkill = "perskill";
+    public const string Power = "core.power";
+    public const string Drop = "core.drop";
 
-    // (entity, stats class, component) for every skill that performs actions.
-    static readonly (string Entity, string Class, string Component)[] Skills =
-    {
-        ("Woodcutting", "WoodcuttingAction", "Action"), ("Mining", "MiningAction", "Action"),
-        ("Fishing", "FishingAction", "Action"), ("Firemaking", "FiremakingAction", "Action"),
-        ("Cooking", "CookingAction", "Action"), ("Smithing", "ArtisanAction", "Action"),
-        ("Crafting", "ArtisanAction", "Action"), ("Runecrafting", "ArtisanAction", "Action"),
-        ("Fletching", "ArtisanAction", "Action"), ("Beastcrafting", "ArtisanAction", "Action"),
-        ("Herblore", "HerbloreAction", "Action"), ("Thieving", "ThievingAction", "Action"),
-        ("Agility", "Agility", "Action"), ("Astrology", "AstrologyAction", "Action"),
-        ("Hunting", "HuntingAction", "Action"), ("Farming", "FarmingAction", "Passive"),
-        ("Ranching", "RanchingAction", "Passive"),
-    };
+    public const string PresetRaw = "raw";
+    public const string PresetLight = "light";
+    public const string PresetFun = "fun";
+    public const string PresetCustom = "custom";
 
-    /// <summary>The same stat name on every skill whose stats class is listed.</summary>
-    static List<StatRef> OnSkills(string stat, double unit, params string[] classes) =>
-        Skills.Where(s => classes.Contains(s.Class))
-              .Select(s => new StatRef(s.Class, stat, s.Entity, s.Component, unit)).ToList();
+    public const double MaxPower = 5;
+    public const double MaxDrop = 50;
+    public const double MaxBankSlots = 10000;
+    public const double MaxOfflineHours = 720;
+    public const double MaxSkipHours = 24;
+    // Internal value used only by the 偷窃必定成功 switch; it is not exposed as a slider.
+    public const double AlwaysStealth = 1_000_000;
+
+    static double Percent(double v) => v / 100.0;
+    static double Times(double v) => v - 1.0;
+    static double Faster(double v) => 1.0 - 1.0 / v;
 
     static StatRef Player(string stat, double unit) => new("Character", stat, "Combat", "Player", unit);
     static StatRef Combat(string cls, string stat, string component, double unit) => new(cls, stat, "Combat", component, unit);
 
-    static double Percent(double v) => v / 100.0;       // 0..100 slider -> fraction
-    static double Times(double v) => v - 1.0;            // "x5" -> +400%
-    static double Faster(double v) => 1.0 - 1.0 / v;     // "x5 speed" -> -80% time (Unit is -1)
-
-    static readonly List<Feature> Core = new()
+    static List<StatRef> OnSkills(string stat, double unit, params string[] classes)
     {
-        // ---------------- Bank ----------------
-        new() { Id = "bank.slots", Tab = TabBank, En = "Extra bank slots",
-                Max = 10000, Step = 50, Stats = { new("BankInventory", "FlatMaxStacks", "Bank", "Inventory", 1) } },
-        new() { Id = "bank.sellPrice", Tab = TabBank, En = "Sell price", Suffix = "x",
-                Min = 1, Max = 100, Off = 1, ToMultiplier = Times, Stats = { new("ItemSale", "PercentPricePerItem", "Bank", "ItemSales", 1) } },
-        new() { Id = "bank.buryReward", Tab = TabBank, En = "Bone burying reward", Suffix = "x",
-                Min = 1, Max = 100, Off = 1, ToMultiplier = Times, Stats = { new("ItemBurying", "PercentReward", "Bank", "ItemBurying", 1) } },
+        (string Entity, string Class, string Component)[] skills =
+        {
+            ("Woodcutting", "WoodcuttingAction", "Action"), ("Mining", "MiningAction", "Action"),
+            ("Fishing", "FishingAction", "Action"), ("Firemaking", "FiremakingAction", "Action"),
+            ("Cooking", "CookingAction", "Action"), ("Smithing", "ArtisanAction", "Action"),
+            ("Crafting", "ArtisanAction", "Action"), ("Runecrafting", "ArtisanAction", "Action"),
+            ("Fletching", "ArtisanAction", "Action"), ("Beastcrafting", "ArtisanAction", "Action"),
+            ("Herblore", "HerbloreAction", "Action"), ("Thieving", "ThievingAction", "Action"),
+            ("Agility", "Agility", "Action"), ("Astrology", "AstrologyAction", "Action"),
+            ("Hunting", "HuntingAction", "Action"), ("Farming", "FarmingAction", "Passive"),
+            ("Ranching", "RanchingAction", "Passive"),
+        };
+        return skills.Where(s => classes.Contains(s.Class))
+                     .Select(s => new StatRef(s.Class, stat, s.Entity, s.Component, unit)).ToList();
+    }
 
-        // ---------------- XP ----------------
-        new() { Id = "xp.multiplier", Tab = TabXp, En = "XP multiplier", Suffix = "x",
-                Min = 1, Max = 1000, Off = 1, ToMultiplier = Times, Globals = { new("GlobalPercentXpGained", 1) } },
+    /// <summary>The settings a player can change. These and only these are saved.</summary>
+    public static readonly List<Feature> Stored = new()
+    {
+        new() { Id = Power, En = "刷取强度", Kind = FeatureKind.Number, Min = 1, Max = MaxPower, Step = 1, Off = 1, Suffix = "×",
+                Hint = "所有技能统一生效：经验、动作速度、游戏速度、战斗倍率、掉落数量等都由它联动，不再按技能分别设置。" },
+        new() { Id = Drop, En = "掉落爽度", Kind = FeatureKind.Number, Min = 0, Max = MaxDrop, Step = 10, Off = 0, Suffix = "%",
+                Hint = "统一决定四项概率：双倍产物、材料消耗减少、双倍掉落、补给保留。" },
 
-        // ---------------- Speed ----------------
-        new() { Id = "speed.game", Tab = TabSpeed, En = "Game speed", Suffix = "x",
-                Min = 1, Max = 20, Off = 1, Custom = true },
-        // The passive skills at their normal pace while the rest of the game runs faster (see NormalPace).
-        new() { Id = "speed.farmingNormal", Tab = TabSpeed, En = "Farming: normal pace", Kind = FeatureKind.Toggle, Custom = true },
-        new() { Id = "speed.ranchingNormal", Tab = TabSpeed, En = "Ranching: normal pace", Kind = FeatureKind.Toggle, Custom = true },
-        new() { Id = "speed.actions", Tab = TabSpeed, En = "Skill action speed", Suffix = "x",
-                Min = 1, Max = 20, Off = 1, ToMultiplier = Faster, Globals = { new("GlobalPercentActionInterval", -1) } },
-        new() { Id = "speed.spawn", Tab = TabSpeed, En = "Monster respawn speed", Suffix = "x",
-                Min = 1, Max = 20, Off = 1, ToMultiplier = Faster, Stats = { Combat("CombatAction", "PercentSpawnInterval", "Action", -1) } },
-        new() { Id = "speed.offlineHours", Tab = TabSpeed, En = "Extra offline time limit", Suffix = " h",
-                Max = 720, Stats = { new("OfflineProgress", "FlatOfflineTime", "OfflineProgress", "Component", 3600000) } },
+        // ---- convenience (更多) ----
+        new() { Id = "bank.slots", En = "额外仓库格数", Kind = FeatureKind.Number, Min = 0, Max = MaxBankSlots, Step = 50, Off = 0,
+                Hint = "在已拥有的仓库格数上追加。", Stats = { new("BankInventory", "FlatMaxStacks", "Bank", "Inventory", 1) } },
+        new() { Id = "speed.offlineHours", En = "额外离线时长上限", Kind = FeatureKind.Number, Min = 0, Max = MaxOfflineHours, Step = 1, Off = 0, Suffix = " 小时",
+                Hint = "调高可结算的离线进度时长上限。", Stats = { new("OfflineProgress", "FlatOfflineTime", "OfflineProgress", "Component", 3600000) } },
 
-        // ---------------- Skills ----------------
-        new() { Id = "skills.doubling", Tab = TabSkills, En = "Double product chance", Suffix = "%",
-                Max = 100, Step = 5, ToMultiplier = Percent,
+        // ---- combat safety group ----
+        new() { Id = "combat.god", En = "无敌模式", Kind = FeatureKind.Toggle, Hint = "战斗里不受到任何伤害。",
+                Stats = { Player("AttackDamageNegationChance", 1), Player("PercentDamageTaken", -1) } },
+        new() { Id = "combat.noDeathPenalty", En = "死亡无惩罚", Kind = FeatureKind.Toggle, Hint = "死亡不再损失物品。",
+                Stats = { Combat("CombatAction", "NoDeathPenalty", "Action", 1) } },
+        new() { Id = InfiniteAmmo.Setting, En = "无限弹药", Kind = FeatureKind.Toggle, Hint = "箭矢、弩箭、标枪等弹药不会消耗。",
+                Stats = { Combat("AmmoConsumption", "AmmoPreservationChance", "Player", 100) } },
+        new() { Id = "combat.infiniteLanterns", En = "无限灯笼", Kind = FeatureKind.Toggle, Hint = "黑暗区域里的灯笼不会熄灭消耗。",
+                Stats = { Combat("Equipment", "PreservationChance", "Equipment", 100) } },
+        new() { Id = "combat.ignoreImmunity", En = "无视免疫", Kind = FeatureKind.Toggle, Hint = "任何攻击流派都能命中免疫该流派的怪物。",
+                Stats = { Combat("Target", "ImmunityFrom", "Enemy", -100) } },
+        new() { Id = "combat.noSlayerAreaEffects", En = "无视屠杀者区域惩罚", Kind = FeatureKind.Toggle, Hint = "屠杀者区域不再有负面区域效果。",
+                Stats = { Combat("CombatAreas", "DisableAreaEffect", "Areas", 1) with { Context = "\"Category\": \"MelvorBase:SlayerZones\"" } } },
+        new() { Id = "combat.slayerFreeReroll", En = "廉价刷新屠杀者任务", Kind = FeatureKind.Toggle, Hint = "更换屠杀者任务只收 1 金币。",
+                Stats = { new("SlayerTasks", "PercentRerollCost", "Slayer", "Tasks", -1) } },
+        new() { Id = "combat.alwaysSucceed", En = "战斗必胜", Kind = FeatureKind.Toggle,
+                Hint = "玩家每次攻击后直接把目标生命清零（未命中也会结算），可配合无敌模式一起用。", Custom = true },
+
+        // ---- thieving & agility safety group ----
+        new() { Id = "skills.noStun", En = "偷窃不眩晕", Kind = FeatureKind.Toggle, Hint = "偷窃失败也不会被眩晕。",
+                Stats = { new("ThievingAction", "StunAvoidanceChance", "Thieving", "Action", 1) } },
+        new() { Id = "skills.thievingNoDamage", En = "偷窃不受伤", Kind = FeatureKind.Toggle, Hint = "偷窃失败不会掉血。",
+                Stats = { new("ThievingAction", "DamageAvoidanceChance", "Thieving", "Action", 1) } },
+        new() { Id = "skills.thievingAlwaysSucceed", En = "偷窃必定成功", Kind = FeatureKind.Toggle,
+                Hint = "把当前目标的成功率强制为 100%，关闭后恢复游戏原本的概率。", Custom = true },
+        new() { Id = "skills.agilityNoDamage", En = "灵巧不受伤", Kind = FeatureKind.Toggle, Hint = "灵巧障碍失败不会掉血。",
+                Stats = { new("Agility", "AvoidDamageChance", "Agility", "Action", 1) } },
+        new() { Id = "skills.agilityKeepReward", En = "灵巧失败保留奖励", Kind = FeatureKind.Toggle, Hint = "灵巧障碍失败也不会丢掉当前奖励。",
+                Stats = { new("Agility", "KeepObstacleRewardOnFail", "Agility", "Action", 1) } },
+        new() { Id = "skills.agilityAlwaysSucceed", En = "灵巧必定成功", Kind = FeatureKind.Toggle,
+                Hint = "当前路线所有障碍（含陷阱）的成功率强制为 100%，关闭后恢复游戏原本的判定。", Custom = true },
+    };
+
+    /// <summary>Values worked out from 刷取强度/掉落爽度 and the guarantee toggles; never saved directly.</summary>
+    public static readonly List<Feature> Derived = new()
+    {
+        new() { Id = "bank.sellPrice", En = "出售价格", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Stats = { new("ItemSale", "PercentPricePerItem", "Bank", "ItemSales", 1) } },
+        new() { Id = "bank.buryReward", En = "埋骨奖励", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Stats = { new("ItemBurying", "PercentReward", "Bank", "ItemBurying", 1) } },
+
+        new() { Id = "xp.multiplier", En = "经验倍率", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Globals = { new("GlobalPercentXpGained", 1) } },
+        new() { Id = "speed.game", En = "游戏速度", Derived = true, Off = 1, Min = 1, Max = 2, Suffix = "×", Custom = true },
+        new() { Id = "speed.actions", En = "技能动作速度", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Faster,
+                Globals = { new("GlobalPercentActionInterval", -1) } },
+        new() { Id = "speed.spawn", En = "怪物重生速度", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Faster,
+                Stats = { Combat("CombatAction", "PercentSpawnInterval", "Action", -1) } },
+
+        new() { Id = "skills.doubling", En = "双倍产物概率", Derived = true, Off = 0, Max = MaxDrop, Suffix = "%", ToMultiplier = Percent,
                 Stats = OnSkills("DoublingChance", 1, "WoodcuttingAction", "MiningAction", "FishingAction", "FiremakingAction", "CookingAction",
                                  "ArtisanAction", "HerbloreAction", "ThievingAction", "Agility", "HuntingAction", "FarmingAction", "RanchingAction")
                         .Append(new StatRef("AstrologyAction", "ItemDoublingChance", "Astrology", "Action", 1)).ToList() },
-        new() { Id = "skills.preservation", Tab = TabSkills, En = "Keep materials chance", Suffix = "%",
-                Max = 100, Step = 5, ToMultiplier = Percent,
-                Stats = OnSkills("PreservationChance", 1, "ArtisanAction", "CookingAction", "FarmingAction", "FiremakingAction",
-                                 "HerbloreAction", "HuntingAction", "RanchingAction") },
-        new() { Id = "skills.quantityPercent", Tab = TabSkills, En = "Product quantity", Suffix = "x",
-                Min = 1, Max = 100, Off = 1, ToMultiplier = Times,
-                Stats = OnSkills("PercentProductQuantity", 1, "ArtisanAction", "CookingAction", "FarmingAction", "HerbloreAction",
-                                 "HuntingAction", "RanchingAction") },
-        new() { Id = "skills.quantityFlat", Tab = TabSkills, En = "Extra products per action", Suffix = "",
-                Max = 1000,
-                Stats = OnSkills("FlatProductQuantity", 1, "WoodcuttingAction", "MiningAction", "FiremakingAction", "ArtisanAction",
-                                 "CookingAction", "FarmingAction", "HerbloreAction", "HuntingAction", "RanchingAction") },
-        new() { Id = "skills.cheaper", Tab = TabSkills, En = "Material cost reduction", Suffix = "%",
-                Max = 100, Step = 5, ToMultiplier = Percent,
+        new() { Id = "skills.cheaper", En = "材料消耗减少", Derived = true, Off = 0, Max = MaxDrop, Suffix = "%", ToMultiplier = Percent,
                 Stats = OnSkills("PercentIngredientCost", -1, "ArtisanAction", "CookingAction", "FarmingAction", "FiremakingAction",
                                  "HerbloreAction", "RanchingAction") },
-        new() { Id = "skills.instantCut", Tab = TabSkills, En = "Woodcutting: instant cut chance", Suffix = "%",
-                Max = 100, Step = 5, ToMultiplier = Percent, Stats = { new("WoodcuttingAction", "InstantCutChance", "Woodcutting", "Action", 1) } },
-        new() { Id = "skills.noStun", Tab = TabSkills, En = "Thieving: never stunned", Kind = FeatureKind.Toggle,
-                Stats = { new("ThievingAction", "StunAvoidanceChance", "Thieving", "Action", 1) } },
-        // Getting caught does two things in the game: damage first, then a stun. Each has its own avoid chance.
-        new() { Id = "skills.thievingNoDamage", Tab = TabSkills, En = "Thieving: no damage when caught", Kind = FeatureKind.Toggle,
-                Stats = { new("ThievingAction", "DamageAvoidanceChance", "Thieving", "Action", 1) } },
-        // Success = (100 + stealth) / (100 + the target's perception); the Palace Vault has 3580 perception.
-        new() { Id = "skills.thievingStealth", Tab = TabSkills, En = "Thieving: extra stealth", Max = 5000, Step = 50,
+        new() { Id = "skills.instantCut", En = "瞬间砍伐概率", Derived = true, Off = 0, Max = 40, Suffix = "%", ToMultiplier = Percent,
+                Stats = { new("WoodcuttingAction", "InstantCutChance", "Woodcutting", "Action", 1) } },
+        new() { Id = "skills.quantityPercent", En = "产物数量倍率", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Stats = OnSkills("PercentProductQuantity", 1, "ArtisanAction", "CookingAction", "FarmingAction", "HerbloreAction",
+                                 "HuntingAction", "RanchingAction") },
+        new() { Id = "skills.quantityFlat", En = "额外产物数量", Derived = true, Off = 0, Max = 10,
+                Stats = OnSkills("FlatProductQuantity", 1, "WoodcuttingAction", "MiningAction", "FiremakingAction", "ArtisanAction",
+                                 "CookingAction", "FarmingAction", "HerbloreAction", "HuntingAction", "RanchingAction") },
+        new() { Id = "skills.thievingStealth", En = "偷窃额外潜行", Derived = true, Off = 0, Max = 5000,
                 Stats = { new("ThievingAction", "FlatStealth", "Thieving", "Action", 1) } },
-        // +1% items from a successful steal per point (the game's own Fortune).
-        new() { Id = "skills.thievingFortune", Tab = TabSkills, En = "Thieving: extra fortune", Max = 1000, Step = 10,
+        new() { Id = "skills.thievingFortune", En = "偷窃额外幸运", Derived = true, Off = 0, Max = 100,
                 Stats = { new("ThievingAction", "FlatFortune", "Thieving", "Action", 1) } },
-        new() { Id = "skills.thievingRareLoot", Tab = TabSkills, En = "Thieving: rare loot chance", Suffix = "x",
-                Min = 1, Max = 100, Off = 1, ToMultiplier = Times, Stats = { new("ThievingAction", "PercentRareLootChance", "Thieving", "Action", 1) } },
-        // Success = (69 + level + proficiency) / (69 + the recipe's difficulty); Glowing Soup has 485.
-        new() { Id = "skills.cookingProficiency", Tab = TabSkills, En = "Cooking: extra proficiency", Max = 600, Step = 10,
+        new() { Id = "skills.thievingRareLoot", En = "偷窃稀有战利品概率", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Stats = { new("ThievingAction", "PercentRareLootChance", "Thieving", "Action", 1) } },
+        new() { Id = "skills.cookingProficiency", En = "烹饪额外熟练度", Derived = true, Off = 0, Max = 100,
                 Stats = { new("CookingAction", "FlatProficiency", "Cooking", "Action", 1) } },
-        new() { Id = "skills.cookingKeepOnFail", Tab = TabSkills, En = "Cooking: keep the ingredients of a failed cook", Kind = FeatureKind.Toggle,
-                Stats = { new("CookingAction", "PreservationChanceOnFail", "Cooking", "Action", 1) } },
-        // Only the chance to avoid the damage: setting "Damage Taken" to -100% would make the game roll a number
-        // between 1 and 0 for the damage.
-        new() { Id = "skills.agilityNoDamage", Tab = TabSkills, En = "Agility: no damage from a failed obstacle", Kind = FeatureKind.Toggle,
-                Stats = { new("Agility", "AvoidDamageChance", "Agility", "Action", 1) } },
-        new() { Id = "skills.agilityKeepReward", Tab = TabSkills, En = "Agility: keep the reward of a failed obstacle", Kind = FeatureKind.Toggle,
-                Stats = { new("Agility", "KeepObstacleRewardOnFail", "Agility", "Action", 1) } },
-        new() { Id = "skills.astroKnowledge", Tab = TabSkills, En = "Astrology: knowledge per study", Suffix = "x",
-                Min = 1, Max = 1000, Off = 1, ToMultiplier = Times, Stats = { new("AstrologyAction", "PercentKnowledge", "Astrology", "Action", 1) } },
-        // The game's own "a minute of life went by" message is answered before its death check (see RanchingForever).
-        new() { Id = RanchingForever.Setting, Tab = TabSkills, En = "Ranching: animals never die", Kind = FeatureKind.Toggle, Custom = true },
+        new() { Id = "skills.astroKnowledge", En = "星象知识获取", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Stats = { new("AstrologyAction", "PercentKnowledge", "Astrology", "Action", 1) } },
 
-        // ---------------- Combat ----------------
-        new() { Id = "combat.god", Tab = TabCombat, En = "God mode", Kind = FeatureKind.Toggle,
-                Stats = { Player("AttackDamageNegationChance", 1), Player("PercentDamageTaken", -1) } },
-        new() { Id = "combat.damage", Tab = TabCombat, En = "Damage dealt", Suffix = "x",
-                Min = 1, Max = 1000, Off = 1, ToMultiplier = Times, Stats = { Player("PercentDamageDealt", 1) } },
-        new() { Id = "combat.attackSpeed", Tab = TabCombat, En = "Attack speed", Suffix = "x",
-                Min = 1, Max = 10, Off = 1, ToMultiplier = Faster, Stats = { Player("PercentAttackInterval", -1) } },
-        new() { Id = "combat.accuracy", Tab = TabCombat, En = "Accuracy", Suffix = "x",
-                Min = 1, Max = 100, Off = 1, ToMultiplier = Times, Stats = { Player("PercentAccuracyRating", 1) } },
-        new() { Id = "combat.maxHp", Tab = TabCombat, En = "Maximum hitpoints", Suffix = "x",
-                Min = 1, Max = 100, Off = 1, ToMultiplier = Times, Stats = { Player("PercentMaxHitpoints", 1) } },
-        new() { Id = "combat.noDeathPenalty", Tab = TabCombat, En = "No death penalty", Kind = FeatureKind.Toggle,
-                Stats = { Combat("CombatAction", "NoDeathPenalty", "Action", 1) } },
-        new() { Id = "combat.lootDouble", Tab = TabCombat, En = "Double loot chance", Suffix = "%",
-                Max = 100, Step = 5, ToMultiplier = Percent,
+        new() { Id = "combat.damage", En = "造成伤害", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Stats = { Player("PercentDamageDealt", 1) } },
+        new() { Id = "combat.attackSpeed", En = "攻击速度", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Faster,
+                Stats = { Player("PercentAttackInterval", -1) } },
+        new() { Id = "combat.accuracy", En = "命中率", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Stats = { Player("PercentAccuracyRating", 1) } },
+        new() { Id = "combat.maxHp", En = "最大生命值", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Stats = { Player("PercentMaxHitpoints", 1) } },
+        new() { Id = "combat.lootDouble", En = "双倍掉落概率", Derived = true, Off = 0, Max = MaxDrop, Suffix = "%", ToMultiplier = Percent,
                 Stats = { Combat("CombatLoot", "ItemDoublingChance", "Loot", 1), Combat("CombatLoot", "CurrencyDoublingChance", "Loot", 1),
                           Combat("CombatLoot", "BuriableDoublingChance", "Loot", 1) } },
-        new() { Id = "combat.keepSupplies", Tab = TabCombat, En = "Keep supplies chance", Suffix = "%",
-                Max = 100, Step = 5, ToMultiplier = Percent,
+        new() { Id = "combat.keepSupplies", En = "补给保留概率", Derived = true, Off = 0, Max = MaxDrop, Suffix = "%", ToMultiplier = Percent,
                 Stats = { Combat("CombatFood", "FoodPreservationChance", "Food", 1), Combat("AmmoConsumption", "AmmoPreservationChance", "Player", 1),
                           Combat("MagicSpell", "RunePreservationChance", "MagicSpells", 1), Combat("Prayer", "CostPreservationChance", "Prayer", 1) } },
-        // +10000%: the game keeps the ammo without rolling at 100% or more, and no other bonus can pull this back
-        // under 100%. The game's "ammo used" event is watched as well (see InfiniteAmmo).
-        new() { Id = InfiniteAmmo.Setting, Tab = TabCombat, En = "Infinite ammo", Kind = FeatureKind.Toggle,
-                Stats = { Combat("AmmoConsumption", "AmmoPreservationChance", "Player", 100) } },
-        // A monster's "Immune to Melee/Ranged/Magic" passive gives it ImmunityFrom = 1 for that style; the game lets
-        // every such attack miss and keeps poison and bleeding off it while the total is above 0. -100 on the enemy
-        // brings any total back under 0, whatever style is used.
-        new() { Id = "combat.ignoreImmunity", Tab = TabCombat, En = "Ignore immunity", Kind = FeatureKind.Toggle,
-                Stats = { Combat("Target", "ImmunityFrom", "Enemy", -100) } },
-        // A lit lantern is used up each time the player is hit in a dark area: the equipment slot rolls its
-        // PreservationChance first. The lit lanterns are the only worn items the game uses up this way (ammo has its
-        // own stat), so +10000% on the combat equipment keeps exactly them.
-        new() { Id = "combat.infiniteLanterns", Tab = TabCombat, En = "Infinite lanterns", Kind = FeatureKind.Toggle,
-                Stats = { Combat("Equipment", "PreservationChance", "Equipment", 100) } },
-        // The shop's "<area> - Area Effect Removal" purchases each give DisableAreaEffect = 1 for one slayer area;
-        // the game then works the area's effect out to strength 0 (also on the area's page). The same stat for the
-        // whole Slayer Zones category does all of them at once, nothing is bought, and switched off they come back.
-        new() { Id = "combat.noSlayerAreaEffects", Tab = TabCombat, En = "No slayer area penalties", Kind = FeatureKind.Toggle,
-                Stats = { Combat("CombatAreas", "DisableAreaEffect", "Areas", 1) with { Context = "\"Category\": \"MelvorBase:SlayerZones\"" } } },
-        new() { Id = "combat.slayerReward", Tab = TabCombat, En = "Slayer coin reward", Suffix = "x",
-                Min = 1, Max = 100, Off = 1, ToMultiplier = Times, Stats = { new("SlayerTasks", "PercentRewardCurrency", "Slayer", "Tasks", 1) } },
-        new() { Id = "combat.slayerFreeReroll", Tab = TabCombat, En = "Cheap slayer task rerolls", Kind = FeatureKind.Toggle,
-                Stats = { new("SlayerTasks", "PercentRerollCost", "Slayer", "Tasks", -1) } },
-        new() { Id = SlayerLength.Setting, Tab = TabCombat, En = "Slayer task: most kills", Max = 300, Step = 1, Custom = true },
+        new() { Id = "combat.slayerReward", En = "屠杀者金币奖励", Derived = true, Off = 1, Min = 1, Max = MaxPower, Suffix = "×", ToMultiplier = Times,
+                Stats = { new("SlayerTasks", "PercentRewardCurrency", "Slayer", "Tasks", 1) } },
     };
 
-    /// <summary>Every skill in menu order.</summary>
-    public static readonly string[] SkillNames =
-    {
-        "Woodcutting", "Mining", "Fishing", "Firemaking", "Cooking", "Smithing", "Crafting", "Runecrafting", "Fletching",
-        "Beastcrafting", "Herblore", "Thieving", "Agility", "Astrology", "Hunting", "Farming", "Ranching",
-        "Attack", "Strength", "Defence", "Hitpoints", "Ranged", "Magic", "Prayer", "Slayer",
-    };
-
-    // The stats that set how long one action takes, per stats class.
-    static readonly Dictionary<string, string[]> IntervalStats = new()
-    {
-        ["WoodcuttingAction"] = new[] { "PercentInterval" }, ["MiningAction"] = new[] { "PercentInterval" },
-        ["FiremakingAction"] = new[] { "PercentInterval" }, ["CookingAction"] = new[] { "PercentInterval" },
-        ["ArtisanAction"] = new[] { "PercentInterval" }, ["ThievingAction"] = new[] { "PercentInterval" },
-        ["Agility"] = new[] { "PercentInterval" }, ["AstrologyAction"] = new[] { "PercentInterval" },
-        ["FarmingAction"] = new[] { "PercentInterval" },
-        ["FishingAction"] = new[] { "PercentMinInterval", "PercentMaxInterval" },
-        ["HerbloreAction"] = new[] { "PercentPreparingInterval", "PercentHeatingInterval", "PercentStirringInterval", "PercentBottlingInterval" },
-        ["HuntingAction"] = new[] { "PercentTrackingInterval", "PercentTrappingInterval", "PercentSurveyInterval" },
-        ["RanchingAction"] = new[] { "PercentProductInterval" },
-    };
-
-    /// <summary>
-    /// The settings that keep a passive skill at its normal pace: Game speed's extra ticks skip the skill's
-    /// passive parts, and what "Skill action speed" takes off its times is given back. The skill's own speed on
-    /// the Per skill page still counts.
-    /// </summary>
-    public static readonly (string Setting, string Skill, string Entity)[] NormalPace =
-    {
-        ("speed.farmingNormal", "Farming", "MelvorBase:Farming"),
-        ("speed.ranchingNormal", "Ranching", "MelvorBase:Ranching"),
-    };
-
-    public static bool IsNormalPace(string id) => NormalPace.Any(n => n.Setting == id);
-
-    /// <summary>The normal-pace setting of a skill, or null when it has none.</summary>
-    public static string? NormalPaceOf(string? skill) => NormalPace.FirstOrDefault(n => n.Skill == skill).Setting;
-
-    /// <summary>Two settings per skill: its own XP multiplier and, for skills that perform actions, its own speed.</summary>
-    static IEnumerable<Feature> PerSkill()
-    {
-        foreach (string name in SkillNames)
-        {
-            yield return new Feature
-            {
-                Id = $"skill.{name}.xp", Tab = TabPerSkill, En = name + " XP", Skill = name, Column = "xp", Suffix = "x",
-                Min = 1, Max = 1000, Off = 1, ToMultiplier = Times, Stats = { new("Experience", "PercentXPGained", name, "Experience", 1) }
-            };
-            var skill = Skills.FirstOrDefault(s => s.Entity == name);
-            if (skill.Entity == null) continue;
-            var stats = IntervalStats[skill.Class].Select(stat => new StatRef(skill.Class, stat, skill.Entity, skill.Component, -1)).ToList();
-            // Farming's grain mill has a time of its own, which "Skill action speed" shortens as well.
-            if (name == "Farming") stats.Add(new StatRef("GrainMill", "PercentInterval", "Farming", "GrainMill", -1));
-            // The game never reads Ranching's "product interval" bonus (the product time is a fixed hour), so
-            // Ranching's speed is extra ticks for its animals, handled in code (see GameSpeed).
-            bool ticks = name == "Ranching";
-            yield return new Feature
-            {
-                Id = $"skill.{name}.speed", Tab = TabPerSkill, En = name + " speed", Skill = name, Column = "speed", Suffix = "x",
-                Min = 1, Max = 20, Off = 1, ToMultiplier = Faster, Stats = ticks ? new() : stats, Custom = ticks
-            };
-        }
-    }
-
-    public static readonly IReadOnlyList<Feature> All = Core.Concat(PerSkill()).ToList();
-
-    /// <summary>One short line shown under a setting's name.</summary>
-    public static readonly Dictionary<string, string> Hints = new()
-    {
-        ["bank.slots"] = "Adds bank slots on top of the ones you own.",
-        ["bank.sellPrice"] = "Multiplies what you get for selling items.",
-        ["bank.buryReward"] = "Multiplies what you get for burying bones.",
-        ["xp.multiplier"] = "Multiplies all XP you gain, in every skill.",
-        ["speed.game"] = "Runs the whole game faster: skills, combat and timers.",
-        ["speed.farmingNormal"] = "Crops and the grain mill keep their normal pace when Game speed or Skill action speed is raised. Farming's own speed (Per skill page) still counts.",
-        ["speed.ranchingNormal"] = "Animals grow, eat and produce at their normal pace when Game speed is raised. Ranching's own speed (Per skill page) still counts.",
-        ["speed.actions"] = "Shortens every skill action. Combat is not affected. Multiplies with a skill's own speed on the Per skill page (x2 here and x4 there is x8); together they stop at x20.",
-        ["speed.spawn"] = "Monsters appear sooner after a kill.",
-        ["speed.offlineHours"] = "Raises the limit of offline progress you can collect.",
-        ["skills.doubling"] = "Chance that a skill action gives double products.",
-        ["skills.preservation"] = "Chance that an action does not use up its materials.",
-        ["skills.quantityPercent"] = "Multiplies how many items an action produces.",
-        ["skills.quantityFlat"] = "Adds this many extra items to every action.",
-        ["skills.cheaper"] = "Recipes need fewer materials.",
-        ["skills.instantCut"] = "Chance to fell a tree with a single hit.",
-        ["skills.noStun"] = "A failed pickpocket never stuns you (it can still hurt: see the next setting).",
-        ["skills.thievingNoDamage"] = "A failed pickpocket no longer hurts you (God mode only covers combat).",
-        ["skills.thievingStealth"] = "Adds to your stealth, so more steals succeed. Your success chance shows on the target's card; +3600 is enough for every target.",
-        ["skills.thievingFortune"] = "Each point gives 1% more items from a successful steal (100 doubles them).",
-        ["skills.thievingRareLoot"] = "Multiplies the chance of a target's rare loot.",
-        ["skills.cookingProficiency"] = "Adds to your cooking proficiency, so fewer cooks fail. +500 makes every recipe succeed.",
-        ["skills.cookingKeepOnFail"] = "A failed cook gives its ingredients back.",
-        ["skills.agilityNoDamage"] = "Failing an agility obstacle no longer hurts you (God mode only covers combat).",
-        ["skills.agilityKeepReward"] = "Failing an agility obstacle no longer loses the item reward it was carrying.",
-        ["skills.astroKnowledge"] = "Multiplies the Knowledge each study adds to a constellation. Astrology XP is a separate setting.",
-        ["combat.god"] = "You take no damage in combat.",
-        ["combat.damage"] = "Multiplies all damage you deal.",
-        ["combat.attackSpeed"] = "You attack this many times faster.",
-        ["combat.accuracy"] = "Multiplies your accuracy rating.",
-        ["combat.maxHp"] = "Multiplies your maximum hitpoints.",
-        ["combat.noDeathPenalty"] = "Dying no longer costs you an item.",
-        ["combat.lootDouble"] = "Chance that a kill drops double items, coins and bones.",
-        ["combat.keepSupplies"] = "Chance not to use up food, ammo, runes or prayer points.",
-        [InfiniteAmmo.Setting] = "Arrows, bolts, javelins, boomerangs and throwing hammers are never used up: one is enough.",
-        [RanchingForever.Setting] = "Ranch animals stop aging: their lifetime stands still, so they never die of old age.",
-        ["combat.infiniteLanterns"] = "Lit lanterns are never used up in dark areas: one is enough.",
-        ["combat.ignoreImmunity"] = "Any attack style hits monsters that are immune to it (Wind Drifter, for example). Poison and bleeding stick to them too.",
-        ["combat.noSlayerAreaEffects"] = "Slayer areas lose their bad area effects (burn, less healing from food, quicksand...), as if you had bought every Area Effect Removal in the shop.",
-        ["combat.slayerReward"] = "Multiplies the slayer coins earned per task kill.",
-        ["combat.slayerFreeReroll"] = "Changing your slayer task costs 1 coin (the game's minimum).",
-        [SlayerLength.Setting] = "No slayer task asks for more kills than this, at every master and also when extended (0 keeps the game's own lengths).",
-    };
-
+    public static readonly IReadOnlyList<Feature> All = Stored.Concat(Derived).ToList();
     static readonly Dictionary<string, Feature> ById = All.ToDictionary(f => f.Id);
 
     public static Feature Get(string id) => ById[id];
     public static Feature? Find(string id) => ById.GetValueOrDefault(id);
+
+    public static readonly string[] CombatSafety =
+    {
+        "combat.god", "combat.noDeathPenalty", InfiniteAmmo.Setting, "combat.infiniteLanterns",
+        "combat.ignoreImmunity", "combat.noSlayerAreaEffects", "combat.slayerFreeReroll", "combat.alwaysSucceed",
+    };
+
+    public static readonly string[] RogueSafety =
+    {
+        "skills.noStun", "skills.thievingNoDamage", "skills.thievingAlwaysSucceed",
+        "skills.agilityNoDamage", "skills.agilityKeepReward", "skills.agilityAlwaysSucceed",
+    };
+
+    static IEnumerable<string> PresetIds => new[] { Power, Drop }.Concat(CombatSafety).Concat(RogueSafety);
+
+    /// <summary>The preset a saved state corresponds to; "custom" once a slider or switch no longer matches.</summary>
+    public static string PresetOf(IReadOnlyDictionary<string, double> values)
+    {
+        foreach (string key in new[] { PresetRaw, PresetLight, PresetFun })
+            if (PresetIds.All(id => Math.Abs(Get(values, id) - PresetValues(key).GetValueOrDefault(id)) < 1e-9)) return key;
+        return PresetCustom;
+    }
+
+    /// <summary>Values for a preset. Only the preset's own ids are included; convenience settings stay as the player set them.</summary>
+    public static Dictionary<string, double> PresetValues(string key)
+    {
+        double power = key switch { PresetLight => 2, PresetFun => MaxPower, _ => 1 };
+        double drop = key switch { PresetLight => 20, PresetFun => MaxDrop, _ => 0 };
+        var values = new Dictionary<string, double> { [Power] = power, [Drop] = drop };
+        if (key == PresetFun) foreach (string id in CombatSafety.Concat(RogueSafety)) values[id] = 1;
+        return values;
+    }
+
+    public static string PresetName(string key) => key switch
+    {
+        PresetRaw => "原味",
+        PresetLight => "轻快",
+        PresetFun => "爽刷",
+        _ => "自定义",
+    };
+
+    static double Get(IReadOnlyDictionary<string, double> values, string id) =>
+        values.TryGetValue(id, out double v) ? v : Get(id).Off;
+
+    static double S(IReadOnlyDictionary<string, double> v) => Math.Clamp(Get(v, Power), 1, MaxPower);
+    static double D(IReadOnlyDictionary<string, double> v) => Math.Clamp(Get(v, Drop), 0, MaxDrop);
+    static bool On(IReadOnlyDictionary<string, double> v, string id) => Get(v, id) >= 0.5;
+
+    /// <summary>Working out one bonus from the saved state. Every result is clamped again here, even if a hand-edited file says otherwise.</summary>
+    public static double DerivedValue(string id, IReadOnlyDictionary<string, double> v)
+    {
+        double s = S(v), d = D(v);
+        return id switch
+        {
+            "bank.sellPrice" or "bank.buryReward" or "xp.multiplier" or "speed.actions" or "speed.spawn" or "skills.quantityPercent"
+                or "skills.thievingRareLoot" or "skills.astroKnowledge" or "combat.attackSpeed" or "combat.maxHp" or "combat.slayerReward" => s,
+            "speed.game" => 1 + (s - 1) * 0.25,
+            "skills.instantCut" => (s - 1) * 10,
+            "skills.quantityFlat" => Math.Round((s - 1) * 2.5, MidpointRounding.AwayFromZero),
+            "skills.thievingStealth" => On(v, "skills.thievingAlwaysSucceed") ? AlwaysStealth : (s - 1) * 250,
+            "skills.thievingFortune" or "skills.cookingProficiency" => (s - 1) * 25,
+            "skills.doubling" or "skills.cheaper" or "combat.lootDouble" or "combat.keepSupplies" => d,
+            "combat.damage" or "combat.accuracy" => s,
+            _ => Get(id).Off,
+        };
+    }
+
+    /// <summary>Loads any saved values through the same limits: unknown old ids disappear, numbers are clamped, toggles are 0/1.</summary>
+    public static Dictionary<string, double> Sanitize(IReadOnlyDictionary<string, double> raw)
+    {
+        var clean = new Dictionary<string, double>();
+        foreach (Feature f in Stored)
+        {
+            if (!raw.TryGetValue(f.Id, out double v)) continue;
+            double clamped = f.Kind == FeatureKind.Toggle ? (v >= 0.5 ? 1 : 0) : Math.Clamp(v, f.Min, f.Max);
+            if (f.Kind == FeatureKind.Number) clamped = Math.Clamp(Math.Round((clamped - f.Min) / f.Step) * f.Step + f.Min, f.Min, f.Max);
+            if (f.Id == Power || f.Id == Drop || clamped != f.Off) clean[f.Id] = clamped;
+        }
+        // A character saved by the old menu has none of the new core ids: keep convenience values that still
+        // exist, but start from 原味 instead of suddenly switching cheats on for an existing save.
+        if (!clean.ContainsKey(Power)) clean[Power] = 1;
+        if (!clean.ContainsKey(Drop)) clean[Drop] = 0;
+        return clean;
+    }
+
+    public static Dictionary<string, double> Defaults() => PresetValues(PresetFun);
 }

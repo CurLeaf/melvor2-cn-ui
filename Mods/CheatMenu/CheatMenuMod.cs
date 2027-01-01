@@ -51,6 +51,7 @@ public class CheatMenuMod : IMod
     {
         if (_ctx.Tree.Paused) return;   // the game is computing offline progress on its own thread: hands off
         Engine.Guard();                 // costs nothing unless the game changed an action time
+        GuaranteedSuccess.Tick();       // keeps the 必定成功 checks pinned to 100% while those toggles are on
 
         // Notice a character being opened (or closed) a few times per second.
         if (++_frame % 20 == 0)
@@ -59,7 +60,6 @@ public class CheatMenuMod : IMod
             if (game is { IsSaveLoaded: true })
             {
                 Engine.Bind(game);
-                SlayerLength.Check(game);
                 Settings.Flush();                               // writes settings.json only if something changed
                 if (_frame % 60 == 0) AutoSell.RunOnce(game);   // about once a second
             }
